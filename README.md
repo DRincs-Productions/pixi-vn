@@ -68,7 +68,7 @@ Pixi’VN is independent of any distribution technology, but strong emphasis is 
 
 Before starting, you must have the following tools installed:
 
-- [Node.js](https://nodejs.org/) version 20.19.0 or higher.
+- [Node.js](https://nodejs.org/) version 20.19.0 or higher. As a faster alternative, you can install [Bun](https://bun.sh/) instead.
 - Text editor with TypeScript support or AI coding app, such as:
   - [Visual Studio Code](https://code.visualstudio.com/)
   - [Cursor](https://www.cursor.com/)

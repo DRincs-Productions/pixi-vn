@@ -42,8 +42,13 @@ the codebase: managers, decorators, storage/history logic, narration flow and br
 save/restore, error handling, the Vite plugins, etc. Tests live in `tests/*.test.ts` and run with:
 
 ```bash
-npm test          # vitest
+bun run test      # vitest (or: npm test)
 ```
+
+Locally, the repository can be installed and run with either Bun (`bun install`, `bun run <script>`)
+or npm. CI uses npm, so `package-lock.json` stays the committed lockfile (`bun.lock` is gitignored):
+after adding, removing, or upgrading a dependency, also run `npm install --package-lock-only` and
+commit the updated `package-lock.json`.
 
 `vitest.config.ts` runs tests under `jsdom` with `tests/setup.ts` / `tests/webaudio-setup.ts`, so DOM
 and Web Audio APIs are available without a real browser — most modules, including a good part of
@@ -71,7 +76,7 @@ optional Vite integration is separate; use the playground's existing CRA setup f
 2. **Run the playground:**
 
    ```bash
-   npm run playground   # builds the library, syncs dist/ into playground/node_modules, starts the CRA dev server
+   bun run playground   # (or: npm run playground) builds the library, syncs dist/ into playground/node_modules, starts the CRA dev server
    ```
 
 3. **Open the browser** at the printed URL (default `http://localhost:3000`). The playground boots

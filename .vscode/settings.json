@@ -1,5 +1,7 @@
 {
   "extensions.ignoreRecommendations": false,
+  // package manager used by the npm scripts explorer
+  "npm.packageManager": "bun",
   // formatter
   "[javascript]": {
     "editor.defaultFormatter": "biomejs.biome",
