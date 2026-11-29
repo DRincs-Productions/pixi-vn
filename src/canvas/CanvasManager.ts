@@ -2,7 +2,7 @@ import CanvasManagerStatic from "@canvas/CanvasManagerStatic";
 import RegisteredCanvasComponents, {
     setMemoryContainer,
 } from "@canvas/decorators/canvas-element-decorator";
-import { importCanvasElement } from "@canvas/functions/canvas-import-utility";
+import { importCanvasElementOrReport } from "@canvas/functions/canvas-import-utility";
 import { exportCanvasElement, getMemoryContainer } from "@canvas/functions/canvas-memory-utility";
 import {
     getVideoElement,
@@ -17,7 +17,7 @@ import type CanvasLayersInterface from "@canvas/interfaces/CanvasLayersInterface
 import type CanvasManagerInterface from "@canvas/interfaces/CanvasManagerInterface";
 import type CanvasBaseItemMemory from "@canvas/interfaces/memory/CanvasBaseItemMemory";
 import { CANVAS_APP_GAME_LAYER_ALIAS } from "@constants";
-import { GameUnifier } from "@drincs/pixi-vn/core";
+import { GameUnifier, PixiError } from "@drincs/pixi-vn/core";
 import type {
     AnimationOptions,
     KeyframesType,
@@ -689,11 +689,13 @@ export default class CanvasManager implements CanvasManagerInterface {
             if (Object.hasOwn(data, "elements") && Object.hasOwn(data, "elementAliasesOrder")) {
                 const elementAliasesOrder = (data as CanvasGameState).elementAliasesOrder;
                 const elements: {
-                    [alias: string]: CanvasBaseInterface<any>;
+                    [alias: string]: CanvasBaseInterface<any> | undefined;
                 } = {};
+                // An element that can't be created is skipped (and reported to the error handlers)
+                // without preventing the rest of the canvas from being restored.
                 const promises = Object.entries((data as CanvasGameState).elements).map(
                     async ([alias, element]) => {
-                        elements[alias] = await importCanvasElement(element);
+                        elements[alias] = await importCanvasElementOrReport(element);
                     },
                 );
                 await Promise.all(promises);
@@ -716,7 +718,7 @@ export default class CanvasManager implements CanvasManagerInterface {
             }
             if (Object.hasOwn(data, "tickers")) {
                 const tickersData = (data as CanvasGameState).tickers;
-                Object.entries(tickersData).forEach(([oldId, t]) => {
+                for (const [oldId, t] of Object.entries(tickersData)) {
                     const aliases: string[] = t.canvasElementAliases;
                     if (aliases.length !== 0) {
                         const ticker = RegisteredTickers.getInstance(t.id, t.args, {
@@ -734,10 +736,16 @@ export default class CanvasManager implements CanvasManagerInterface {
                                 ticker.pause();
                             }
                         } else {
-                            logger.error(`Ticker ${t.id} not found`);
+                            await GameUnifier.runOnError(
+                                new PixiError(
+                                    "unregistered_element",
+                                    `The ticker ${t.id} could not be created`,
+                                ),
+                                {},
+                            );
                         }
                     }
-                });
+                }
             }
             if (Object.hasOwn(data, "tickersSteps")) {
                 const tickersSteps = (data as CanvasGameState).tickersSteps;

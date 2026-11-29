@@ -8,7 +8,7 @@ import {
     default as RegisteredCanvasComponents,
     setMemoryContainer,
 } from "@canvas/decorators/canvas-element-decorator";
-import { importCanvasElement } from "@canvas/functions/canvas-import-utility";
+import { importCanvasElementOrReport } from "@canvas/functions/canvas-import-utility";
 import { getMemoryContainer } from "@canvas/functions/canvas-memory-utility";
 import { CanvasPropertyUtility as PropsUtils } from "@canvas/functions/canvas-property-utility";
 import type { ContainerOptions } from "@canvas/interfaces/canvas-options";
@@ -83,8 +83,10 @@ export default class Container<
     protected async importChildren(value: Memory) {
         for (let i = 0; i < value.elements.length; i++) {
             const child = value.elements[i];
-            const element = await importCanvasElement<any, C>(child);
-            this.addChild(element);
+            const element = await importCanvasElementOrReport<any, C>(child);
+            if (element) {
+                this.addChild(element);
+            }
         }
     }
 
