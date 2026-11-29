@@ -316,7 +316,7 @@ device, and look again the next day with fresh eyes.
 
 - **Design at one reference resolution** (commonly 1920×1080, or the game's native pixel-art
   resolution) and scale from it with one policy: expand (HUD anchored to corners/edges, more world
-  visible) or letterbox (fixed frame). The canvas size is set in `Game.init` — see `pixi-vn`.
+  visible) or letterbox (fixed frame). The canvas size is set in `Game.init` — see `setup.md` in `pixi-vn`.
 - **Anchor to edges and corners, never hard-code absolute positions** for HUD elements.
 - **Keep critical UI inside the safe area** (~90% of the screen for TV, plus device notches on
   mobile — CSS `env(safe-area-inset-*)`). Decorative art may bleed.

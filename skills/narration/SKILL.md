@@ -88,6 +88,10 @@ Key points:
   by being imported. Make sure the module gets imported somewhere reachable at startup.
 - `steps` can also be a **function that returns the array**, e.g. `() => [...]`, which lets step
   content change dynamically based on game state — see "Conditional branching" below.
+- Players' saves remember the label id and the step they were on. Editing, adding or removing steps
+  in a released game is handled automatically when an old save is loaded; **renaming or deleting a
+  label** is not, unless old saves are migrated with `migrateGameState` (see `pixi-vn-saves`). Keep
+  label ids stable across releases.
 
 ## 2. Dialogue
 
@@ -403,4 +407,4 @@ their own conventions.
 
 ## Related skills
 
-pixi-vn, pixi-vn-characters, pixi-vn-history, pixi-vn-storage
+pixi-vn, pixi-vn-characters, pixi-vn-history, pixi-vn-storage, pixi-vn-saves (saves after a game update)

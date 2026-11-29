@@ -9,7 +9,7 @@ Official docs: [pixi-vn.com/start/sound](https://pixi-vn.com/start/sound). The s
 
 ## When to use this skill
 
-Use this skill whenever a task touches audio in a Pixi'VN project: starting/stopping music, playing a one-shot sound effect or a voice line, pausing/resuming playback, adjusting volume or mute state, or attaching Tone.js filters/effects. Requires `Game.init` to have already run (see `pixi-vn`) and the `tone` peer dependency to be installed.
+Use this skill whenever a task touches audio in a Pixi'VN project: starting/stopping music, playing a one-shot sound effect or a voice line, pausing/resuming playback, adjusting volume or mute state, or attaching Tone.js filters/effects. Requires `Game.init` to have already run (see `setup.md` in `pixi-vn`) and the `tone` peer dependency to be installed.
 
 ## Core mental model
 

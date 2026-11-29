@@ -44,7 +44,7 @@ tickers.addSequence("alien", [
 
 Use `tickers.pause(...)` / `tickers.resume(...)` to pause/resume by canvas alias or ticker id, and
 `tickers.remove(id)` / `tickers.removeAll()` to stop them. If a goal-directed ticker (e.g. a
-`MoveTicker` with a destination) must finish before the current step ends — rather than being
+custom `TickerBase` subclass that moves a component to a destination) must finish before the current step ends — rather than being
 interrupted by the player advancing — call `tickers.completeOnStepEnd({ id })`; this is distinct
 from the `completeOnContinue` transition prop covered in `SKILL.md`.
 
