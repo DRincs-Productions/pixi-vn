@@ -111,11 +111,63 @@ Game.addOnError((error) => {
 });
 ```
 
-- Renaming a label id counts as deleting it. Keep ids stable across releases.
+- Renaming a label id counts as deleting it, unless the save is migrated (see below).
 - Going back after a relocated load (`stepHistory.back`) is relocated too.
 - Detection relies on `LabelAbstract.getStepSha`: custom label classes whose steps all return the same
   sha1 (or `undefined`) can't be checked, so their saves are restored as before. Saves made with
   older Pixi'VN versions have no `stepSha1` and are restored as-is.
+
+### Removed canvas components and tickers
+
+If a save contains a canvas element whose component (`canvasComponentDecorator`) or a ticker
+(`tickerDecorator`) is no longer registered, only that element/ticker is skipped (children of a
+container included): the rest of the canvas and the sound are restored, and the `Game.addOnError`
+handlers receive a `PixiError` with code `"unregistered_element"`. For a canvas element,
+`error.canvasElementInfo` holds the saved memory, so the handler can show a replacement.
+
+```ts
+import { Game, PixiError, showImage } from "@drincs/pixi-vn";
+
+Game.addOnError(async (error) => {
+    if (error instanceof PixiError && error.code === "unregistered_element" && error.canvasElementInfo) {
+        // e.g. show a placeholder in place of the removed element
+        await showImage("placeholder", "placeholder-image");
+    }
+});
+```
+
+### Migrating renamed ids: `migrateGameState`
+
+When a release renames a label, a character, a canvas component, a ticker or a filter, migrate old
+saves with `migrateGameState` inside a `Game.addOnRestoreGameState` handler (default `"before"`
+timing, so it runs before anything is restored). It renames the ids everywhere in the save — current
+state, storage (label counters, choices made, character properties, dialogue), canvas and the whole
+go-back history — so `stepHistory.back` keeps working after loading.
+
+```ts
+import { Game, migrateGameState } from "@drincs/pixi-vn";
+
+Game.addOnRestoreGameState((save) =>
+    migrateGameState(save, {
+        labels: { old_intro: "intro" },
+        characters: { mc: "liam" }, // "mc@happy" becomes "liam@happy"
+        canvasComponents: { OldAlienSprite: "AlienSprite" },
+        tickers: { OldSpin: "Spin" },
+        filters: { OldGlow: "Glow" },
+        // Optional: any other change, applied to the current state and to every history state
+        transformStepState: (state) => {
+            const item = state.storage.main.find((i) => i.key === "storage:old_variable");
+            if (item) item.key = "storage:new_variable";
+        },
+    }),
+);
+```
+
+- The renames are keyed by the **old** id. Keep the migration for as long as old saves may exist.
+- `migrateGameState` edits the save in place; it can also be called on a `GameState` outside the hook
+  (e.g. to upgrade a save file once).
+- `transformStepState` receives the internal step-state format (`storage.main` is a list of
+  `{ key, value }`, with keys like `storage:<name>`): prefer the id renames when they are enough.
 
 ## Real-world persistence convention (official React template)
 
