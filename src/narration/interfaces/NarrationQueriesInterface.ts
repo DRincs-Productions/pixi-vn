@@ -3,7 +3,14 @@ import type { LabelIdType } from "../types/LabelIdType";
 
 export default interface NarrationQueriesInterface {
     /**
-     * Check if the label is already completed.
+     * Check if the label is already completed, that is if its current version has already run out of
+     * steps. Closing a label explicitly (`labels.closeCurrent`, `jump`, a choice's
+     * `closeCurrentLabel`) does not complete it.
+     *
+     * If the label was edited (one of its steps was changed, added or removed) after it completed, it
+     * is not completed until it runs out of steps again. This check is skipped for labels with
+     * dynamic steps ({@link LabelAbstract.hasDynamicSteps}) and when a step sha is not available.
+     * Saves made with older versions, which don't record completions, keep the previous behavior.
      * @param label The label to check.
      * @returns True if the label is already completed.
      */

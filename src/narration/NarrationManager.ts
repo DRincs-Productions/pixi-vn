@@ -181,21 +181,7 @@ export default class NarrationManager implements NarrationManagerInterface {
         closeAll: () => this.closeAllLabels(),
     };
     public isLabelAlreadyCompleted(label: LabelIdType | LabelAbstract<any>): boolean {
-        let labelId: LabelIdType;
-        if (typeof label === "string") {
-            labelId = label;
-        } else {
-            labelId = label.id;
-        }
-        const allOpenedLabels = NarrationManagerStatic.allOpenedLabels;
-        const lastStep = allOpenedLabels[labelId]?.biggestStep || 0;
-        if (lastStep) {
-            const currentLabel = RegisteredLabels.get(labelId);
-            if (currentLabel) {
-                return currentLabel.stepCount <= lastStep;
-            }
-        }
-        return false;
+        return NarrationManagerStatic.isLabelCompleted(typeof label === "string" ? label : label.id);
     }
     private get alreadyCurrentStepMadeChoicesObj(): ChoicesMadeType[] | undefined {
         const currentLabelStepIndex = NarrationManagerStatic.currentLabelStepIndex;
@@ -528,6 +514,8 @@ export default class NarrationManager implements NarrationManagerInterface {
         props: StepLabelPropsType,
         options: { steps?: number; runNow?: boolean; choiceMade?: number },
     ): Promise<StepLabelResultType> {
+        // Recorded as soon as the label runs out of steps, even if onLabelClosing defers the close.
+        NarrationManagerStatic.markLabelCompleted(labelId);
         const defaultClose = async (): Promise<StepLabelResultType> => {
             this.closeCurrentLabel();
             return await this.continue(props, options);

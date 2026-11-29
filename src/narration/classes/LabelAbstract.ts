@@ -34,6 +34,20 @@ export default abstract class LabelAbstract<TLabel, TProps extends {} = {}, Step
     public abstract getStepSha(stepId: StepIdType): string | undefined;
 
     /**
+     * Whether the steps (and so their sha) of this label instance can change over time, for example
+     * because they are generated from the game state. The steps of a label that is not dynamic are
+     * expected to stay the same for the whole lifetime of the instance: a new version of the label
+     * is a new instance.
+     *
+     * The completion of a dynamic label is not checked against the current version of the label
+     * (see `narration.queries.isLabelAlreadyCompleted`).
+     * @default false
+     */
+    public get hasDynamicSteps(): boolean {
+        return false;
+    }
+
+    /**
      * Get the step by id
      * @param stepId Id of the step
      * @return The step or undefined if it does not exist
