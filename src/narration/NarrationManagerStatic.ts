@@ -12,8 +12,21 @@ import type { LabelIdType } from "@narration/types/LabelIdType";
 import type { StepLabelPropsType, StepLabelResultType } from "@narration/types/StepLabelType";
 import { createExportableElement } from "@utils/export-utility";
 import { logger } from "@utils/log-utility";
+import sha1 from "crypto-js/sha1";
 
-type AllOpenedLabelsType = { [key: LabelIdType]: { biggestStep: number; openCount: number } };
+type AllOpenedLabelsType = {
+    [key: LabelIdType]: {
+        biggestStep: number;
+        openCount: number;
+        /**
+         * The fingerprint (see {@link NarrationManagerStatic.getLabelFingerprint}) of the version of
+         * the label that last ran out of steps, or {@link AdditionalShaSpetsEnum.ERROR} if that version
+         * had no usable fingerprint. Missing if the label never ran out of steps since this was
+         * introduced (e.g. saves made with older versions).
+         */
+        completedFingerprint?: string;
+    };
+};
 
 type CurrentStepTimesCounterMemotyData = {
     stepCounters?: number[];
@@ -264,7 +277,11 @@ export default class NarrationManagerStatic {
         const oldStepIndex = NarrationManagerStatic.allOpenedLabels[label]?.biggestStep || 0;
         const openCount = NarrationManagerStatic.allOpenedLabels[label]?.openCount || 0;
         if (!oldStepIndex || oldStepIndex < stepIndex) {
-            allOpenedLabels[label] = { biggestStep: stepIndex, openCount: openCount };
+            allOpenedLabels[label] = {
+                ...allOpenedLabels[label],
+                biggestStep: stepIndex,
+                openCount: openCount,
+            };
             NarrationManagerStatic.allOpenedLabels = allOpenedLabels;
         }
     }
@@ -312,8 +329,107 @@ export default class NarrationManagerStatic {
         const allOpenedLabels = NarrationManagerStatic.allOpenedLabels;
         const biggestStep = NarrationManagerStatic.allOpenedLabels[label]?.biggestStep || 0;
         const openCount = NarrationManagerStatic.allOpenedLabels[label]?.openCount || 0;
-        allOpenedLabels[label] = { biggestStep: biggestStep, openCount: openCount + 1 };
+        allOpenedLabels[label] = {
+            ...allOpenedLabels[label],
+            biggestStep: biggestStep,
+            openCount: openCount + 1,
+        };
         NarrationManagerStatic.allOpenedLabels = allOpenedLabels;
+    }
+    /**
+     * Record that the given label ran out of steps, together with the fingerprint of its current
+     * version. Only the natural end of a label counts: closing it explicitly (`closeCurrent`, `jump`,
+     * a choice's `closeCurrentLabel`) does not.
+     * @param labelId The id of the label that ran out of steps.
+     */
+    static markLabelCompleted(labelId: LabelIdType) {
+        const label = RegisteredLabels.get(labelId);
+        if (!label) {
+            return;
+        }
+        const fingerprint =
+            NarrationManagerStatic.getLabelFingerprint(label) ?? AdditionalShaSpetsEnum.ERROR;
+        const allOpenedLabels = NarrationManagerStatic.allOpenedLabels;
+        const entry = allOpenedLabels[labelId];
+        if (entry?.completedFingerprint === fingerprint) {
+            return;
+        }
+        allOpenedLabels[labelId] = {
+            biggestStep: entry?.biggestStep ?? 0,
+            openCount: entry?.openCount ?? 0,
+            completedFingerprint: fingerprint,
+        };
+        NarrationManagerStatic.allOpenedLabels = allOpenedLabels;
+    }
+    /**
+     * Check whether the current version of the given label has already run out of steps.
+     *
+     * - A label that ran out of steps in another version (a step was edited, added or removed) is not
+     *   completed until it runs out of steps again.
+     * - If either the recorded or the current version has no usable fingerprint (e.g. a label with
+     *   {@link LabelAbstract.hasDynamicSteps}), the version can't be checked and the label is
+     *   considered completed.
+     * - Without a recorded fingerprint (saves made with older versions), the legacy check based on the
+     *   biggest step reached is used.
+     * @param labelId The id of the label to check.
+     */
+    static isLabelCompleted(labelId: LabelIdType): boolean {
+        const entry = NarrationManagerStatic.allOpenedLabels[labelId];
+        if (!entry) {
+            return false;
+        }
+        const recorded = entry.completedFingerprint;
+        if (recorded === undefined && !entry.biggestStep) {
+            return false;
+        }
+        const label = RegisteredLabels.get(labelId);
+        if (!label) {
+            return false;
+        }
+        if (recorded === undefined) {
+            return label.stepCount <= entry.biggestStep;
+        }
+        if (!NarrationManagerStatic.isComparableSha(recorded)) {
+            return true;
+        }
+        const current = NarrationManagerStatic.getLabelFingerprint(label);
+        return current === undefined || current === recorded;
+    }
+    /**
+     * Cache of {@link getLabelFingerprint}, keyed by label instance (a new version of a label is a
+     * new instance). The step count is kept as a cheap guard against steps changed in place.
+     */
+    private static labelFingerprints = new WeakMap<
+        LabelAbstract<any>,
+        { stepCount: number; fingerprint: string | undefined }
+    >();
+    /**
+     * Get the fingerprint of the current version of a label: the sha1 of the ordered sha1s of all its
+     * steps. It is computed at most once per label instance.
+     * @returns The fingerprint, or `undefined` if the label has dynamic steps or a step has no
+     * usable sha1.
+     */
+    static getLabelFingerprint(label: LabelAbstract<any>): string | undefined {
+        if (label.hasDynamicSteps) {
+            return undefined;
+        }
+        const stepCount = label.stepCount;
+        const cached = NarrationManagerStatic.labelFingerprints.get(label);
+        if (cached && cached.stepCount === stepCount) {
+            return cached.fingerprint;
+        }
+        const shas: string[] = [];
+        for (let index = 0; index < stepCount; index++) {
+            const sha = NarrationManagerStatic.safeStepSha(label, index);
+            if (sha === undefined) {
+                break;
+            }
+            shas.push(sha);
+        }
+        const fingerprint =
+            shas.length === stepCount ? sha1(shas.join(",")).toString() : undefined;
+        NarrationManagerStatic.labelFingerprints.set(label, { stepCount, fingerprint });
+        return fingerprint;
     }
     /**
      * Increase the current step index of the current label.

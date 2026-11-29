@@ -364,7 +364,10 @@ Docs: https://pixi-vn.com/start/other-narrative-features
 - `narration.getRandomNumber(...)` gives a seeded-safe random number (prefer this over raw `Math.random`
   so saves/rollback stay deterministic).
 - `narration.queries.isLabelAlreadyCompleted(label | labelId)` checks whether a label has fully run before —
-  handy for "seen this scene already" branching.
+  handy for "seen this scene already" branching. Only running out of steps counts (`closeCurrent`,
+  `jump` or a choice's `closeCurrentLabel` don't), and it is version-aware: if a step of the label is
+  edited, added or removed by a game update, the label is not completed again until it runs out of
+  steps in the new version (not checked for labels whose steps come from a function).
 - `narration.currentStepTimesCounter` counts how many times the _current_ step has executed (only
   increments when actually read, and only once per step execution); set it to `0` to reset. Useful for
   "show this the first time only" logic inside a dynamic step-list function.
