@@ -273,3 +273,14 @@ test("a completed label that is no longer registered is not completed", async ()
 
     expect(narration.queries.isLabelAlreadyCompleted("lcmp_removed")).toBe(false);
 });
+
+test("isCurrentLabelAlreadyCompleted reflects the current label", async () => {
+    const label = newLabel("lcmp_current", [s0, s1]);
+
+    expect(narration.queries.isCurrentLabelAlreadyCompleted).toBe(false);
+    await playToEnd("lcmp_current");
+
+    await narration.call(label, {});
+    expect(narration.labels.current?.id).toBe("lcmp_current");
+    expect(narration.queries.isCurrentLabelAlreadyCompleted).toBe(true);
+});

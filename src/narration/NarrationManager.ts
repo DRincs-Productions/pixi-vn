@@ -232,6 +232,10 @@ export default class NarrationManager implements NarrationManagerInterface {
         return {
             isLabelAlreadyCompleted: (label: LabelIdType | LabelAbstract<any>) =>
                 self.isLabelAlreadyCompleted(label),
+            get isCurrentLabelAlreadyCompleted() {
+                const current = NarrationManagerStatic.currentLabelId;
+                return current ? self.isLabelAlreadyCompleted(current) : false;
+            },
             get alreadyCurrentStepMadeChoices() {
                 return self.alreadyCurrentStepMadeChoices;
             },
