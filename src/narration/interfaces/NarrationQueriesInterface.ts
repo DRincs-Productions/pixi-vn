@@ -18,7 +18,7 @@ export default interface NarrationQueriesInterface {
     /**
      * Check if the current label is already completed. Shortcut for
      * {@link isLabelAlreadyCompleted} applied to the current label ({@link NarrationManagerInterface.labels}.current).
-     * @since 1.9.10
+     * @since 1.9.11
      * @returns True if there is a current label and it is already completed, false otherwise.
      */
     readonly isCurrentLabelAlreadyCompleted: boolean;

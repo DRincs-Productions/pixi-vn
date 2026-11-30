@@ -373,7 +373,7 @@ Docs: https://pixi-vn.com/start/other-narrative-features
   edited, added or removed by a game update, the label is not completed again until it runs out of
   steps in the new version (not checked for labels whose steps come from a function).
 - `narration.queries.isCurrentLabelAlreadyCompleted` (read-only getter) is the same check applied to
-  `narration.labels.current`; `false` when there is no current label. Available since v1.9.10. Prefer it to the deprecated
+  `narration.labels.current`; `false` when there is no current label. Available since v1.9.11. Prefer it to the deprecated
   `narration.currentLabel`.
 - `narration.currentStepTimesCounter` counts how many times the _current_ step has executed (only
   increments when actually read, and only once per step execution); set it to `0` to reset. Useful for
