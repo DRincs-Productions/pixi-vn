@@ -1,6 +1,7 @@
 // Importing each label module registers it (newLabel/registerTestLabel run at import time) —
 // add a line here for every new playground test label file.
 import "./animated-sprite-example";
+import "./animejs-example";
 import "./blur-transition-example";
 import "./canvas-pause-intent-example";
 import "./canvas-text-example";

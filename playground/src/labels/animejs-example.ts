@@ -1,0 +1,186 @@
+import { animate, animejs, getAnimejsDriver, setAnimejsDriver } from "@drincs/pixi-vn/animejs";
+import { Assets, canvas, showImage } from "@drincs/pixi-vn/canvas";
+import { narration } from "@drincs/pixi-vn/narration";
+import { default as PIXI } from "@drincs/pixi-vn/pixi.js";
+import { registerTestLabel } from "./registry";
+import { stripedTriangleSvg } from "./targets";
+
+const CATEGORY = "Animejs";
+const a = "animejs-example-a";
+const b = "animejs-example-b";
+
+/** Shows the two striped triangles side by side, ready to be animated. */
+async function showTargets() {
+    Assets.add({
+        alias: a,
+        src: `data:image/svg+xml,${encodeURIComponent(stripedTriangleSvg("#ef8354", "#2f6690"))}`,
+    });
+    Assets.add({
+        alias: b,
+        src: `data:image/svg+xml,${encodeURIComponent(stripedTriangleSvg("#6ab04c", "#8e44ad"))}`,
+    });
+    canvas.clear();
+    await showImage(a, undefined, { x: canvas.width * 0.3, y: canvas.height / 2, anchor: 0.5 });
+    await showImage(b, undefined, { x: canvas.width * 0.7, y: canvas.height / 2, anchor: 0.5 });
+}
+
+registerTestLabel(
+    "animejs-animate-example",
+    "Animejs: animate (move, rotate, scale, spring)",
+    [
+        async () => {
+            await showTargets();
+            narration.dialogue = {
+                text: "Two striped triangles are on the canvas. Continue to run animejs.animate on both (x, angle, scaleX): 1.5 s with an outQuad ease.",
+            };
+        },
+        () => {
+            animejs.animate(
+                [a, b],
+                { y: canvas.height * 0.25, angle: 360, scaleX: 0.6 },
+                { duration: 1500, ease: "outQuad" },
+            );
+            narration.dialogue = {
+                text: "Both triangles should move up, rotate once and shrink horizontally (scaleX is mapped to scale.x). Continue to run a spring on the first one.",
+            };
+        },
+        () => {
+            animejs.animate(a, { x: canvas.width * 0.5 }, { spring: { bounce: 0.6 } });
+            narration.dialogue = {
+                text: "The first triangle should move to the center and overshoot a little before settling (spring ease; the duration is the one of the spring). Continue to loop the second one.",
+            };
+        },
+        () => {
+            animejs.animate(b, { alpha: [1, 0.2] }, { duration: 600, ease: "inOutSine", loop: true, alternate: true });
+            narration.dialogue = {
+                text: "The second triangle should fade in and out forever (loop: true + alternate). Close this label to go back to the menu.",
+            };
+        },
+    ],
+    CATEGORY,
+);
+
+registerTestLabel(
+    "animejs-sequence-example",
+    "Animejs: sequence (timeline with positions and labels)",
+    [
+        async () => {
+            await showTargets();
+            narration.dialogue = {
+                text: "Continue to run animejs.sequence: the first triangle moves right, then (label 'together') both rotate at the same time.",
+            };
+        },
+        () => {
+            animejs.sequence([
+                { target: a, keyframes: { x: canvas.width * 0.45 }, options: { duration: 800, ease: "inOutQuad" } },
+                { label: "together" },
+                { target: a, keyframes: { angle: 180 }, options: { duration: 800, ease: "linear" }, position: "together" },
+                { target: b, keyframes: { angle: -180 }, options: { duration: 800, ease: "linear" }, position: "<" },
+            ]);
+            narration.dialogue = {
+                text: "A moves first (0.8 s); then A rotates +180° and B rotates -180° together (0.8 s). Close this label to go back to the menu.",
+            };
+        },
+    ],
+    CATEGORY,
+);
+
+registerTestLabel(
+    "animejs-filter-example",
+    "Animejs: animateFilter (live filter and plain value)",
+    [
+        async () => {
+            await showTargets();
+            narration.dialogue = {
+                text: "Continue to animate the strength of a BlurFilter on the first triangle (0 → 12, 1.5 s). The filter is removed when it ends.",
+            };
+        },
+        () => {
+            const element = canvas.find(a);
+            if (!element) {
+                return;
+            }
+            const filter = new PIXI.BlurFilter({ strength: 0 });
+            element.filters = [filter];
+            animejs.animateFilter(
+                a,
+                filter,
+                { strength: 12 },
+                { duration: 1500, ease: "inQuad" },
+                undefined,
+                undefined,
+                () => {
+                    element.filters = [];
+                    filter.destroy();
+                },
+            );
+            narration.dialogue = {
+                text: "The first triangle should get blurrier and then become sharp again when the filter is detached. Continue to animate a plain number.",
+            };
+        },
+        () => {
+            animejs.animateFilter(
+                b,
+                undefined,
+                { value: [0, 1] },
+                { duration: 1500, ease: "linear" },
+                undefined,
+                (value) => {
+                    const element = canvas.find(b);
+                    if (element) {
+                        element.alpha = 1 - value;
+                    }
+                },
+            );
+            narration.dialogue = {
+                text: "The second triangle should fade out through an `apply` callback driven by a plain 0 → 1 value. Close this label to go back to the menu.",
+            };
+        },
+    ],
+    CATEGORY,
+);
+
+registerTestLabel(
+    "animejs-driver-example",
+    "Animejs: driver modes (pixi, animejs, pixi-auto)",
+    [
+        async () => {
+            await showTargets();
+            narration.dialogue = {
+                text: `Current driver: ${JSON.stringify({ mode: getAnimejsDriver().mode })}. Continue to run an animation with each mode in turn (pixi, then animejs, then pixi-auto). The movement should look the same in all of them.`,
+            };
+        },
+        () => {
+            setAnimejsDriver({ mode: "pixi" });
+            animejs.animate(a, { x: [canvas.width * 0.2, canvas.width * 0.8] }, { duration: 1500, ease: "inOutQuad" });
+            narration.dialogue = {
+                text: "Mode 'pixi': one PixiJS ticker drives the engine. The first triangle moves left to right. Continue for the 'animejs' mode.",
+            };
+        },
+        () => {
+            setAnimejsDriver({ mode: "animejs" });
+            animejs.animate(a, { x: [canvas.width * 0.8, canvas.width * 0.2] }, { duration: 1500, ease: "inOutQuad" });
+            narration.dialogue = {
+                text: "Mode 'animejs': Anime.js's own loop drives the engine (it stops by itself when idle). The first triangle moves right to left. Continue for the 'pixi-auto' mode.",
+            };
+        },
+        () => {
+            setAnimejsDriver({ mode: "pixi-auto" });
+            animejs.animate(a, { x: [canvas.width * 0.2, canvas.width * 0.8] }, { duration: 1500, ease: "inOutQuad" });
+            const driver = getAnimejsDriver();
+            narration.dialogue = {
+                text: `Mode 'pixi-auto': the PixiJS ticker runs only while an animation does. Running animations right now: ${driver.running}, ticker started: ${driver.ticker?.started}. Continue to run a raw animation.`,
+            };
+        },
+        () => {
+            const sprite = canvas.find(b);
+            if (sprite) {
+                animate(sprite, { rotation: Math.PI * 2, duration: 1500, ease: "linear" });
+            }
+            narration.dialogue = {
+                text: "A raw animate() (not saved by Pixi'VN) rotates the second triangle through the same driver. Close this label to go back to the menu; the driver is left in 'pixi-auto' mode.",
+            };
+        },
+    ],
+    CATEGORY,
+);
