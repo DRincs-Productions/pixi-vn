@@ -191,7 +191,7 @@
     "@biomejs/biome": "^2.6.9",
     "@types/crypto-js": "^4.2.2",
     "crypto-js": "^4.2.0",
-    "jsdom": "^27.4.0",
+    "jsdom": "^31.0.1",
     "keyv": "^5.6.0",
     "lru-cache": "10.4.3",
     "microdiff": "^1.6.0",
