@@ -143,6 +143,39 @@ export default defineConfig((options) => {
         createConfig({
             target: "es2022",
             entry: {
+                animejs: "src/animejs/index.ts",
+            },
+            format: ["cjs", "esm"],
+            dts: false,
+            treeshake: true,
+            clean: false,
+            minify: true,
+            bundle: true,
+            skipNodeModulesBundle: false,
+            external: [
+                "@drincs/pixi-vn/core",
+                "@drincs/pixi-vn/pixi.js",
+                "@drincs/pixi-vn/worker",
+                // submodules
+                "@drincs/pixi-vn/narration",
+                "@drincs/pixi-vn/history",
+                "@drincs/pixi-vn/storage",
+                "@drincs/pixi-vn/canvas",
+                "@drincs/pixi-vn/sound",
+                "@drincs/pixi-vn/characters",
+                "@drincs/pixi-vn/tickers",
+                // external dependencies
+                "animejs",
+            ],
+            outExtension({ format }) {
+                return {
+                    js: format === "esm" ? ".mjs" : ".cjs",
+                };
+            },
+        }),
+        createConfig({
+            target: "es2022",
+            entry: {
                 index: "src/index.ts",
                 vite: "src/vite/index.ts",
                 "vite-listener": "src/vite-listener/index.ts",
@@ -194,6 +227,7 @@ export default defineConfig((options) => {
                 filters: "src/filters/index.ts",
                 tickers: "src/tickers/index.ts",
                 motion: "src/motion/index.ts",
+                animejs: "src/animejs/index.ts",
                 index: "src/index.ts",
                 vite: "src/vite/index.ts",
                 "vite-listener": "src/vite-listener/index.ts",
@@ -215,9 +249,11 @@ export default defineConfig((options) => {
                 "@drincs/pixi-vn/filters",
                 "@drincs/pixi-vn/tickers",
                 "@drincs/pixi-vn/motion",
+                "@drincs/pixi-vn/animejs",
                 "tone",
                 "@pixi/devtools",
                 "motion",
+                "animejs",
                 "pixi-filters",
                 "vite",
             ],

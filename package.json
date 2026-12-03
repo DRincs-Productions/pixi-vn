@@ -110,6 +110,12 @@
       "require": "./dist/motion.cjs",
       "default": "./dist/motion.mjs"
     },
+    "./animejs": {
+      "types": "./dist/animejs.d.ts",
+      "import": "./dist/animejs.mjs",
+      "require": "./dist/animejs.cjs",
+      "default": "./dist/animejs.mjs"
+    },
     "./tickers": {
       "types": "./dist/tickers.d.ts",
       "import": "./dist/tickers.mjs",
@@ -155,6 +161,9 @@
       "motion": [
         "./dist/motion.d.ts"
       ],
+      "animejs": [
+        "./dist/animejs.d.ts"
+      ],
       "tickers": [
         "./dist/tickers.d.ts"
       ]
@@ -176,6 +185,7 @@
   },
   "peerDependencies": {
     "@pixi/devtools": ">=2.0.1",
+    "animejs": ">=5.0.0",
     "motion": ">=12.38.0",
     "pixi-filters": ">=6.1.0",
     "pixi.js": ">=8.17.0",
@@ -183,6 +193,9 @@
     "vite": ">=5.0.0"
   },
   "peerDependenciesMeta": {
+    "animejs": {
+      "optional": true
+    },
     "vite": {
       "optional": true
     }
@@ -190,6 +203,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@types/crypto-js": "^4.2.2",
+    "animejs": "^5.0.0",
     "crypto-js": "^4.2.0",
     "jsdom": "^27.4.0",
     "keyv": "^5.6.0",
