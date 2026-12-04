@@ -1,42 +1,30 @@
 import type { CanvasBaseInterface } from "@drincs/pixi-vn/canvas";
 import type { CommonTickerProps } from "@drincs/pixi-vn/tickers";
-import { spring } from "animejs";
+import {
+    spring,
+    type EaseStringParamNames,
+    type SpringParams,
+    type TimelinePosition,
+    type TimerOptions,
+} from "animejs";
 
 /**
- * The Anime.js timing options Pixi'VN accepts. Unlike the full Anime.js parameters they are plain, JSON-serializable
- * data, so a running animation can be saved and restored. Times are in **milliseconds**.
+ * The [Anime.js timer options](https://animejs.com/documentation/timer/timer-playback-settings) Pixi'VN accepts
+ * (`loop`, `loopDelay`, `alternate`, `reversed`, `playbackRate`, `priority`, ...), restricted to plain,
+ * JSON-serializable data so a running animation can be saved and restored. Times are in **milliseconds**.
  */
-export interface AnimejsTimingOptions {
+export type AnimejsTimingOptions = Omit<TimerOptions, "duration" | "delay" | "autoplay"> & {
     /** Duration of one iteration, in milliseconds. */
     duration?: number;
     /** Delay before the animation starts, in milliseconds. */
     delay?: number;
-    /** Number of repetitions (`loop: 2` plays 3 times in total). `true` (or a negative number) repeats forever. */
-    loop?: number | boolean;
-    /** Delay between iterations, in milliseconds. */
-    loopDelay?: number;
-    /** Reverses the direction at every iteration. */
-    alternate?: boolean;
-    /** Plays the animation backwards. */
-    reversed?: boolean;
-    /** Playback speed multiplier. */
-    playbackRate?: number;
     /** If `false`, the animation is created paused and starts only when it is played. @default true */
     autoplay?: boolean;
     /** The name of an Anime.js ease (`"outQuad"`, `"inOutSine"`, `"cubicBezier(.7,.1,.5,.9)"`, ...). */
-    ease?: string;
+    ease?: EaseStringParamNames | (string & {});
     /** Uses an Anime.js spring as ease (overrides {@link ease}). The animation lasts as long as the spring takes to settle. */
-    spring?: {
-        bounce?: number;
-        duration?: number;
-        mass?: number;
-        stiffness?: number;
-        damping?: number;
-        velocity?: number;
-    };
-    /** Anime.js engine priority: animations with a lower value are updated first. */
-    priority?: number;
-}
+    spring?: SpringParams;
+};
 
 type PixiVNTickerOptions = Omit<CommonTickerProps, "startOnlyIfHaveTexture">;
 
@@ -64,23 +52,22 @@ export interface AnimejsSequenceAnimation {
      * Where the step starts on the timeline: a number (milliseconds from the start), `"+=500"`, `"-=500"`, a label,
      * `"<<"` (start of the previous step), `"<"` (end of the previous step), ... By default the step starts when the previous one ends.
      */
-    position?: number | string;
+    position?: TimelinePosition;
 }
 
 /** A named point of the timeline of a sequence, usable as `position` of the following steps. */
 export interface AnimejsSequenceLabel {
     label: string;
-    position?: number | string;
+    position?: TimelinePosition;
 }
 
 export type AnimejsSequenceStep = AnimejsSequenceAnimation | AnimejsSequenceLabel;
 
-/** Options of a sequence: the timing of the whole timeline and the common options of the tickers. */
-export type AnimejsSequenceOptions = Omit<AnimejsTimingOptions, "ease" | "spring" | "priority"> &
-    PixiVNTickerOptions & { priority?: number };
+/** Options of a sequence: the timing of the whole timeline (a timeline has no ease of its own) and the common options of the tickers. */
+export type AnimejsSequenceOptions = Omit<AnimejsTimingOptions, "ease" | "spring"> & PixiVNTickerOptions;
 
 /** Splits the options into the Pixi'VN ones and the parameters to give to Anime.js. */
-export function splitOptions(options: (AnimejsTimingOptions & PixiVNTickerOptions) | undefined): {
+export function splitOptions(options: AnimejsAnimationOptions | undefined): {
     anime: Record<string, unknown>;
     ticker: PixiVNTickerOptions;
 } {

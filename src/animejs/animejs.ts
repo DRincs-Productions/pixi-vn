@@ -132,13 +132,13 @@ namespace animejs {
         priority?: UPDATE_PRIORITY,
         apply?: (value: number) => void,
         cleanup?: () => void,
-        valueRef?: { alias: string; config: unknown },
+        valueRef?: AnimejsTicker["args"]["valueRef"],
     ): string | undefined {
         keyframes = exportable(keyframes, "keyframes", "animejs.animateFilter");
         options = exportable(options, "options", "animejs.animateFilter");
         const aliases = Array.isArray(elements) ? elements : [elements];
         // Which live filter this ticker drives, as plain data, so a rebuilt ticker (save restore) can find it again.
-        let filterRef: { alias: string; index: number; detach?: boolean } | undefined;
+        let filterRef: AnimejsTicker["args"]["filterRef"];
         if (filter) {
             const alias = aliases[0];
             const component = alias ? canvas.find(alias) : undefined;

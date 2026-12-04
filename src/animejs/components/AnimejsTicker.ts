@@ -39,7 +39,7 @@ interface TArgs extends TickerArgs {
      * For a number animated with an `apply` callback (no filter): a serializable description of what `apply`/`cleanup`
      * drive (today the `{ alias, config }` of a mask-based transition), from which a rebuilt ticker recreates both.
      */
-    valueRef?: { alias: string; config: any };
+    valueRef?: { alias: string; config: FilterTransitionConfig };
     /**
      * The properties read from the targets when the animation was created. They are saved so that a restored animation
      * starts from the same values instead of the ones the elements have now.
@@ -47,6 +47,23 @@ interface TArgs extends TickerArgs {
     startState?: object;
     /** The time (in milliseconds) the animation had reached when it was saved. */
     time?: number;
+}
+
+interface AnimejsTickerOptions {
+    /** The filter to animate. Not saved: a rebuilt ticker finds it again from `args.filterRef`. */
+    filter?: Filter;
+    /** Called on every frame with the current value of the animated number (when there is no `filter`). */
+    apply?: (value: number) => void;
+    /** Called once, when the animation completes, to detach/destroy the filter or tear down what `apply` drives. */
+    cleanup?: () => void;
+    /** The duration of the ticker in seconds. If is undefined, the step will end only when the animation is finished. @default undefined */
+    duration?: number;
+    /** The priority of the ticker. @default UPDATE_PRIORITY.NORMAL */
+    priority?: UPDATE_PRIORITY;
+    /** The id of the ticker. Used by the system when restoring the tickers from a save. If not provided, a random id is generated. */
+    id?: string;
+    /** The aliases of the canvas elements that are connected to this ticker. @default [] */
+    canvasElementAliases?: string[];
 }
 
 /** `pivotX`, `scaleX`, ... are not real properties of the canvas elements: they map to `pivot.x`, `scale.x`, ... */
@@ -74,33 +91,7 @@ export default class AnimejsTicker implements Ticker<TArgs> {
      * @param args The arguments that you want to pass to the ticker.
      * @param options The options of the ticker.
      */
-    constructor(
-        args: TArgs,
-        options?: {
-            /** The filter to animate. Not saved: a rebuilt ticker finds it again from `args.filterRef`. */
-            filter?: Filter;
-            /** Called on every frame with the current value of the animated number (when there is no `filter`). */
-            apply?: (value: number) => void;
-            /** Called once, when the animation completes, to detach/destroy the filter or tear down what `apply` drives. */
-            cleanup?: () => void;
-            /**
-             * The duration of the ticker in seconds. If is undefined, the step will end only when the animation is finished. @default undefined
-             */
-            duration?: number;
-            /**
-             * The priority of the ticker. @default UPDATE_PRIORITY.NORMAL
-             */
-            priority?: UPDATE_PRIORITY;
-            /**
-             * The id of the ticker. Used by the system when restoring the tickers from a save. If not provided, a random id is generated.
-             */
-            id?: string;
-            /**
-             * The aliases of the canvas elements that are connected to this ticker. @default []
-             */
-            canvasElementAliases?: string[];
-        },
-    ) {
+    constructor(args: TArgs, options?: AnimejsTickerOptions) {
         const {
             duration,
             priority,
@@ -357,7 +348,7 @@ export default class AnimejsTicker implements Ticker<TArgs> {
 
     private initFilter(
         args: TArgs,
-        options: { filter?: Filter; apply?: (value: number) => void; cleanup?: () => void },
+        options: Pick<AnimejsTickerOptions, "filter" | "apply" | "cleanup">,
     ) {
         // No live filter (a ticker rebuilt from a save): find it again from `filterRef`.
         const resolved = options.filter
@@ -366,10 +357,7 @@ export default class AnimejsTicker implements Ticker<TArgs> {
         const filter = options.filter ?? resolved;
         const restored =
             !filter && !options.apply && args.valueRef
-                ? createFilterTransitionApplier(
-                      args.valueRef.alias,
-                      args.valueRef.config as FilterTransitionConfig,
-                  )
+                ? createFilterTransitionApplier(args.valueRef.alias, args.valueRef.config)
                 : undefined;
         const apply = options.apply ?? restored?.apply;
         // Put the restored mask in place right away, before the first render.
@@ -426,10 +414,7 @@ export default class AnimejsTicker implements Ticker<TArgs> {
         });
     }
 
-    private static resolveFilterRef(filterRef?: {
-        alias: string;
-        index: number;
-    }): Filter | undefined {
+    private static resolveFilterRef(filterRef: TArgs["filterRef"]): Filter | undefined {
         return filterRef
             ? AnimejsTicker.componentFilters(filterRef.alias)[filterRef.index]
             : undefined;
