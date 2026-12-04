@@ -379,6 +379,23 @@ describe("animejs.sequence", () => {
         expect(elements.a.alpha).toBe(0);
     });
 
+    test('"<<" starts a step together with the previous one, "<" when the previous one ends', () => {
+        const { advance } = useManualDriver();
+        animejs.sequence([
+            { target: "a", keyframes: { x: 100 }, options: { duration: 500, ease: "linear" } },
+            { target: "b", keyframes: { x: 100 }, options: { duration: 500, ease: "linear" }, position: "<<" },
+            { target: "a", keyframes: { alpha: 0 }, options: { duration: 500, ease: "linear" }, position: "<" },
+        ]);
+        advance(250);
+        expect(elements.b.x).toBeGreaterThan(30);
+        expect(elements.b.x).toBeLessThan(70);
+        expect(elements.a.alpha).toBe(1);
+        advance(500);
+        expect(elements.b.x).toBe(100);
+        expect(elements.a.alpha).toBeGreaterThan(0.3);
+        expect(elements.a.alpha).toBeLessThan(0.7);
+    });
+
     test("collects the aliases of every step", () => {
         useManualDriver();
         const id = animejs.sequence([
@@ -427,5 +444,138 @@ describe("animejs.animateFilter", () => {
         );
         expect(() => JSON.stringify(ticker.args)).not.toThrow();
         expect("filter" in ticker.args).toBe(false);
+    });
+});
+
+describe("integration with the tickers manager", () => {
+    test("completeOnContinue registers the ticker to be completed at the end of the step", () => {
+        useManualDriver();
+        const completeOnStepEnd = vi.spyOn(tickers, "completeOnStepEnd");
+        const id = animejs.animate("a", { x: 10 }, { duration: 1000, completeOnContinue: true });
+        expect(completeOnStepEnd).toHaveBeenCalledWith({ id });
+
+        completeOnStepEnd.mockClear();
+        const sequenceId = animejs.sequence([{ target: "a", keyframes: { x: 1 } }], { completeOnContinue: true });
+        expect(completeOnStepEnd).toHaveBeenCalledWith({ id: sequenceId });
+
+        completeOnStepEnd.mockClear();
+        animejs.animate("a", { x: 10 }, { duration: 1000 });
+        expect(completeOnStepEnd).not.toHaveBeenCalled();
+    });
+
+    test("tickers.pause / tickers.resume by canvas alias pause and resume the animation", () => {
+        const { advance } = useManualDriver();
+        const id = animejs.animate("a", { x: 100 }, { duration: 1000, ease: "linear" });
+        advance(200);
+        const reached = elements.a.x;
+        expect(reached).toBeGreaterThan(0);
+
+        expect(tickers.pause({ canvasAlias: "a" })).toContain(id);
+        expect(tickers.find(id!)!.paused).toBe(true);
+        advance(400);
+        expect(elements.a.x).toBe(reached);
+
+        tickers.resume({ canvasAlias: "a" });
+        expect(tickers.find(id!)!.paused).toBe(false);
+        advance(200);
+        expect(elements.a.x).toBeGreaterThan(reached);
+    });
+});
+
+describe("canvas elements found again by alias", () => {
+    test("an element replaced during the animation keeps being animated", () => {
+        const { advance } = useManualDriver();
+        animejs.animate("a", { x: 100 }, { duration: 1000, ease: "linear" });
+        advance(300);
+        const old = elements.a;
+        const replacement = createElement();
+        replacement.x = old.x;
+        elements.a = replacement;
+        advance(1000);
+        expect(replacement.x).toBe(100);
+        expect(old.x).toBeLessThan(100);
+    });
+
+    test("an element that is not on the canvas does not break the animation", () => {
+        const { advance } = useManualDriver();
+        const onComplete = vi.spyOn(tickers, "onComplete");
+        const id = animejs.animate("missing", { x: 100 }, { duration: 200 });
+        expect(() => advance(500)).not.toThrow();
+        expect(onComplete).toHaveBeenCalledWith(id, expect.anything());
+    });
+
+    test("a stopped animation never writes to the element again", () => {
+        const { advance } = useManualDriver();
+        const ticker = new AnimejsTicker(
+            { keyframes: { x: 100 }, options: { duration: 1000, ease: "linear" } },
+            { canvasElementAliases: ["a"] },
+        );
+        ticker.start();
+        advance(200);
+        ticker.stop();
+        elements.a.x = -5; // something else takes over the element
+        ticker.complete();
+        expect(elements.a.x).toBe(-5);
+    });
+});
+
+describe("save and restore (sequences and filters)", () => {
+    test("a sequence rebuilt from saved args resumes at the same point of the timeline", () => {
+        const { advance } = useManualDriver();
+        const sequence = [
+            { target: "a", keyframes: { x: 100 }, options: { duration: 500, ease: "linear" } },
+            { target: "b", keyframes: { x: 40 }, options: { duration: 500, ease: "linear" } },
+        ];
+        const ticker = new AnimejsTicker({ sequence }, { canvasElementAliases: ["a", "b"] });
+        ticker.start();
+        advance(750); // a is done, b is half way
+        const args = JSON.parse(JSON.stringify(ticker.args));
+        ticker.stop();
+        expect(args.time).toBeGreaterThan(700);
+        expect(args.time).toBeLessThan(800);
+        const bAtSave = elements.b.x;
+
+        // The game is loaded again: the elements are recreated with their saved values.
+        elements = { a: createElement(), b: createElement() };
+        elements.a.x = 100;
+        elements.b.x = bAtSave;
+        const restored = RegisteredTickers.getInstance<any>("animejs", args, { canvasElementAliases: ["a", "b"] })!;
+        restored.start();
+        expect(elements.a.x).toBe(100);
+        expect(elements.b.x).toBeCloseTo(bAtSave, 0);
+        advance(400);
+        expect(elements.a.x).toBe(100);
+        expect(elements.b.x).toBe(40);
+    });
+
+    test("a filter animation is saved by reference and its rebuilt ticker finds the filter and detaches it at the end", () => {
+        const { advance } = useManualDriver();
+        const filter = new PIXI.BlurFilter({ strength: 0 });
+        (elements.a as any).filters = [filter];
+        const id = animejs.animateFilter(
+            "a",
+            filter,
+            { strength: 10 },
+            { duration: 1000, ease: "linear" },
+            undefined,
+            undefined,
+            () => {},
+        );
+        advance(500);
+        const args = JSON.parse(JSON.stringify(tickers.find(id!)!.args));
+        expect(args.filterRef).toEqual({ alias: "a", index: 0, detach: true });
+        tickers.removeAll();
+
+        // After a load the filter is a new instance, at the same index.
+        const reloaded = new PIXI.BlurFilter({ strength: filter.strength });
+        const destroy = vi.spyOn(reloaded, "destroy");
+        (elements.a as any).filters = [reloaded];
+        const restored = RegisteredTickers.getInstance<any>("animejs", args, { canvasElementAliases: ["a"] })!;
+        restored.start();
+        advance(200);
+        expect(reloaded.strength).toBeGreaterThan(5);
+        advance(600);
+        expect((elements.a as any).filters).toBeNull();
+        expect(destroy).toHaveBeenCalledTimes(1);
     });
 });

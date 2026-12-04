@@ -62,7 +62,7 @@ export interface AnimejsSequenceAnimation {
     options?: AnimejsTimingOptions;
     /**
      * Where the step starts on the timeline: a number (milliseconds from the start), `"+=500"`, `"-=500"`, a label,
-     * `"<"` (start of the previous step), ... By default the step starts when the previous one ends.
+     * `"<<"` (start of the previous step), `"<"` (end of the previous step), ... By default the step starts when the previous one ends.
      */
     position?: number | string;
 }

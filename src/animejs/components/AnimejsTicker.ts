@@ -101,7 +101,12 @@ export default class AnimejsTicker implements Ticker<TArgs> {
             canvasElementAliases?: string[];
         },
     ) {
-        const { duration, priority, id = this.generateTickerId(args), canvasElementAliases = [] } = options || {};
+        const {
+            duration,
+            priority,
+            id = this.generateTickerId(args),
+            canvasElementAliases = [],
+        } = options || {};
         this._args = args;
         this.duration = duration;
         this.priority = priority;
@@ -192,7 +197,10 @@ export default class AnimejsTicker implements Ticker<TArgs> {
         }
         const keyframes = this._args.keyframes;
         if (this.filter) {
-            return animate(this.createFilterItem() as any, { ...keyframes, ...common, onComplete } as any);
+            return animate(
+                this.createFilterItem() as any,
+                { ...keyframes, ...common, onComplete } as any,
+            );
         }
         if (this.apply) {
             const target = { value: 0 };
@@ -352,7 +360,9 @@ export default class AnimejsTicker implements Ticker<TArgs> {
         options: { filter?: Filter; apply?: (value: number) => void; cleanup?: () => void },
     ) {
         // No live filter (a ticker rebuilt from a save): find it again from `filterRef`.
-        const resolved = options.filter ? undefined : AnimejsTicker.resolveFilterRef(args.filterRef);
+        const resolved = options.filter
+            ? undefined
+            : AnimejsTicker.resolveFilterRef(args.filterRef);
         const filter = options.filter ?? resolved;
         const restored =
             !filter && !options.apply && args.valueRef
@@ -383,7 +393,9 @@ export default class AnimejsTicker implements Ticker<TArgs> {
         this.cleanup =
             options.cleanup ??
             restored?.cleanup ??
-            (detachAlias && resolved ? () => AnimejsTicker.detachFilter(detachAlias, resolved) : undefined);
+            (detachAlias && resolved
+                ? () => AnimejsTicker.detachFilter(detachAlias, resolved)
+                : undefined);
     }
 
     /** Like `createItem`, for the live filter (no alias lookup: the filter is fixed for the ticker's lifetime). */
@@ -414,8 +426,13 @@ export default class AnimejsTicker implements Ticker<TArgs> {
         });
     }
 
-    private static resolveFilterRef(filterRef?: { alias: string; index: number }): Filter | undefined {
-        return filterRef ? AnimejsTicker.componentFilters(filterRef.alias)[filterRef.index] : undefined;
+    private static resolveFilterRef(filterRef?: {
+        alias: string;
+        index: number;
+    }): Filter | undefined {
+        return filterRef
+            ? AnimejsTicker.componentFilters(filterRef.alias)[filterRef.index]
+            : undefined;
     }
 
     private static componentFilters(alias: string): Filter[] {
@@ -423,7 +440,9 @@ export default class AnimejsTicker implements Ticker<TArgs> {
         if (!filters) {
             return [];
         }
-        return Array.isArray(filters) ? [...(filters as readonly Filter[])] : [filters as unknown as Filter];
+        return Array.isArray(filters)
+            ? [...(filters as readonly Filter[])]
+            : [filters as unknown as Filter];
     }
 
     /** Removes `filter` from the component's filters and destroys it. */

@@ -67,7 +67,10 @@ namespace animejs {
         keyframes = exportable(keyframes, "keyframes", "animejs.animate");
         options = exportable(options, "options", "animejs.animate");
         const aliases = (Array.isArray(elements) ? elements : [elements]).map(aliasOf);
-        const ticker = new AnimejsTicker({ keyframes, options }, { priority, canvasElementAliases: aliases });
+        const ticker = new AnimejsTicker(
+            { keyframes, options },
+            { priority, canvasElementAliases: aliases },
+        );
         return addTicker(aliases, ticker, options?.completeOnContinue);
     }
 
@@ -82,7 +85,7 @@ namespace animejs {
      * @example
      * animejs.sequence([
      *     { target: "alien", keyframes: { x: 300 }, options: { duration: 800 } },
-     *     { target: "bird", keyframes: { alpha: 0 }, options: { duration: 400 }, position: "<" },
+     *     { target: "bird", keyframes: { alpha: 0 }, options: { duration: 400 }, position: "<<" }, // together with the previous step
      * ]);
      */
     export function sequence(
@@ -100,7 +103,10 @@ namespace animejs {
                 }),
             ),
         ];
-        const ticker = new AnimejsTicker({ sequence, options }, { priority, canvasElementAliases: aliases });
+        const ticker = new AnimejsTicker(
+            { sequence, options },
+            { priority, canvasElementAliases: aliases },
+        );
         return addTicker(aliases, ticker, options?.completeOnContinue);
     }
 

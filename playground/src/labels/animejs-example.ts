@@ -11,14 +11,15 @@ const b = "animejs-example-b";
 
 /** Shows the two striped triangles side by side, ready to be animated. */
 async function showTargets() {
-    Assets.add({
-        alias: a,
-        src: `data:image/svg+xml,${encodeURIComponent(stripedTriangleSvg("#ef8354", "#2f6690"))}`,
-    });
-    Assets.add({
-        alias: b,
-        src: `data:image/svg+xml,${encodeURIComponent(stripedTriangleSvg("#6ab04c", "#8e44ad"))}`,
-    });
+    const targets = [
+        [a, stripedTriangleSvg("#ef8354", "#2f6690")],
+        [b, stripedTriangleSvg("#6ab04c", "#8e44ad")],
+    ];
+    for (const [alias, svg] of targets) {
+        if (!Assets.resolver.hasKey(alias)) {
+            Assets.add({ alias, src: `data:image/svg+xml,${encodeURIComponent(svg)}` });
+        }
+    }
     canvas.clear();
     await showImage(a, undefined, { x: canvas.width * 0.3, y: canvas.height / 2, anchor: 0.5 });
     await showImage(b, undefined, { x: canvas.width * 0.7, y: canvas.height / 2, anchor: 0.5 });
@@ -51,7 +52,11 @@ registerTestLabel(
             };
         },
         () => {
-            animejs.animate(b, { alpha: [1, 0.2] }, { duration: 600, ease: "inOutSine", loop: true, alternate: true });
+            animejs.animate(
+                b,
+                { alpha: [1, 0.2] },
+                { duration: 600, ease: "inOutSine", loop: true, alternate: true },
+            );
             narration.dialogue = {
                 text: "The second triangle should fade in and out forever (loop: true + alternate). Close this label to go back to the menu.",
             };
@@ -72,10 +77,24 @@ registerTestLabel(
         },
         () => {
             animejs.sequence([
-                { target: a, keyframes: { x: canvas.width * 0.45 }, options: { duration: 800, ease: "inOutQuad" } },
+                {
+                    target: a,
+                    keyframes: { x: canvas.width * 0.45 },
+                    options: { duration: 800, ease: "inOutQuad" },
+                },
                 { label: "together" },
-                { target: a, keyframes: { angle: 180 }, options: { duration: 800, ease: "linear" }, position: "together" },
-                { target: b, keyframes: { angle: -180 }, options: { duration: 800, ease: "linear" }, position: "<" },
+                {
+                    target: a,
+                    keyframes: { angle: 180 },
+                    options: { duration: 800, ease: "linear" },
+                    position: "together",
+                },
+                {
+                    target: b,
+                    keyframes: { angle: -180 },
+                    options: { duration: 800, ease: "linear" },
+                    position: "<<",
+                },
             ]);
             narration.dialogue = {
                 text: "A moves first (0.8 s); then A rotates +180° and B rotates -180° together (0.8 s). Close this label to go back to the menu.",
@@ -152,21 +171,33 @@ registerTestLabel(
         },
         () => {
             setAnimejsDriver({ mode: "pixi" });
-            animejs.animate(a, { x: [canvas.width * 0.2, canvas.width * 0.8] }, { duration: 1500, ease: "inOutQuad" });
+            animejs.animate(
+                a,
+                { x: [canvas.width * 0.2, canvas.width * 0.8] },
+                { duration: 1500, ease: "inOutQuad" },
+            );
             narration.dialogue = {
                 text: "Mode 'pixi': one PixiJS ticker drives the engine. The first triangle moves left to right. Continue for the 'animejs' mode.",
             };
         },
         () => {
             setAnimejsDriver({ mode: "animejs" });
-            animejs.animate(a, { x: [canvas.width * 0.8, canvas.width * 0.2] }, { duration: 1500, ease: "inOutQuad" });
+            animejs.animate(
+                a,
+                { x: [canvas.width * 0.8, canvas.width * 0.2] },
+                { duration: 1500, ease: "inOutQuad" },
+            );
             narration.dialogue = {
                 text: "Mode 'animejs': Anime.js's own loop drives the engine (it stops by itself when idle). The first triangle moves right to left. Continue for the 'pixi-auto' mode.",
             };
         },
         () => {
             setAnimejsDriver({ mode: "pixi-auto" });
-            animejs.animate(a, { x: [canvas.width * 0.2, canvas.width * 0.8] }, { duration: 1500, ease: "inOutQuad" });
+            animejs.animate(
+                a,
+                { x: [canvas.width * 0.2, canvas.width * 0.8] },
+                { duration: 1500, ease: "inOutQuad" },
+            );
             const driver = getAnimejsDriver();
             narration.dialogue = {
                 text: `Mode 'pixi-auto': the PixiJS ticker runs only while an animation does. Running animations right now: ${driver.running}, ticker started: ${driver.ticker?.started}. Continue to run a raw animation.`,
