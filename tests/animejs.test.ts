@@ -10,8 +10,10 @@ import {
     createTimeline,
     getAnimejsDriver,
     setAnimejsDriver,
+    timeline,
     trackAnimation,
 } from "../src/animejs";
+import { PixiError } from "../src/core";
 import AnimejsTicker from "../src/animejs/components/AnimejsTicker";
 
 /**
@@ -161,6 +163,120 @@ describe("raw animate / createTimeline", () => {
         advance(600);
         expect(calls).toEqual(["middle"]);
         expect(target.x).toBe(20);
+    });
+});
+
+describe("timeline (declarative)", () => {
+    test("adds the animation steps in order, one after the other by default", () => {
+        const { advance } = useManualDriver();
+        const a = { x: 0 };
+        const b = { x: 0 };
+        const tl = timeline([
+            { targets: a, parameters: { x: 100, duration: 200, ease: "linear" } },
+            { targets: b, parameters: { x: 50, duration: 200, ease: "linear" } },
+        ]);
+        cleanups.push(() => tl.revert());
+        expect(tl.duration).toBe(400);
+        advance(210);
+        expect(a.x).toBe(100);
+        expect(b.x).toBeLessThan(10);
+        advance(250);
+        expect(b.x).toBe(50);
+    });
+
+    test("respects the positions of the steps", () => {
+        useManualDriver();
+        const a = { x: 0 };
+        const tl = timeline(
+            [
+                { targets: a, parameters: { x: 10, duration: 200 } },
+                { targets: { y: 0 }, parameters: { y: 1, duration: 100 }, position: "<<" },
+                { targets: { z: 0 }, parameters: { z: 1, duration: 100 }, position: "+=300" },
+                { targets: { w: 0 }, parameters: { w: 1, duration: 100 }, position: 1000 },
+            ],
+            { autoplay: false },
+        );
+        cleanups.push(() => tl.revert());
+        // a: 0-200, y: 0-100 (with a), z: 500-600 (300 after the end), w: 1000-1100.
+        expect(tl.duration).toBe(1100);
+    });
+
+    test("calls the callbacks at their position, in both the function and the object form", () => {
+        const { advance } = useManualDriver();
+        const calls: string[] = [];
+        const tl = timeline([
+            { targets: { x: 0 }, parameters: { x: 1, duration: 200 } },
+            { call: () => calls.push("function") },
+            { call: { callback: () => calls.push("object") }, position: 400 },
+        ]);
+        cleanups.push(() => tl.revert());
+        advance(100);
+        expect(calls).toEqual([]);
+        advance(150);
+        expect(calls).toEqual(["function"]);
+        advance(200);
+        expect(calls).toEqual(["function", "object"]);
+    });
+
+    test("a label can be used as the position of the next steps", () => {
+        useManualDriver();
+        const tl = timeline(
+            [
+                { targets: { x: 0 }, parameters: { x: 1, duration: 300 } },
+                { label: "mark", position: 100 },
+                { targets: { y: 0 }, parameters: { y: 1, duration: 100 }, position: "mark" },
+            ],
+            { autoplay: false },
+        );
+        cleanups.push(() => tl.revert());
+        expect(tl.labels.mark).toBe(100);
+        // x: 0-300, y: 100-200: the label does not extend the timeline.
+        expect(tl.duration).toBe(300);
+    });
+
+    test("adds timers", () => {
+        const { advance } = useManualDriver();
+        const onComplete = vi.fn();
+        const tl = timeline([{ timer: { duration: 200, onComplete } }, { timer: { duration: 100 }, position: 500 }]);
+        cleanups.push(() => tl.revert());
+        expect(tl.duration).toBe(600);
+        advance(150);
+        expect(onComplete).not.toHaveBeenCalled();
+        advance(100);
+        expect(onComplete).toHaveBeenCalledTimes(1);
+    });
+
+    test("syncs an existing animation inside the timeline", () => {
+        const { advance } = useManualDriver();
+        const target = { x: 0 };
+        const synced = animate(target, { x: 100, duration: 200, ease: "linear", autoplay: false });
+        const tl = timeline([{ timer: { duration: 100 } }, { sync: synced }]);
+        cleanups.push(() => tl.revert());
+        expect(tl.duration).toBe(300);
+        advance(90);
+        expect(target.x).toBe(0);
+        advance(310);
+        expect(target.x).toBe(100);
+    });
+
+    test("passes the options to the timeline", () => {
+        const { advance } = useManualDriver();
+        const onComplete = vi.fn();
+        const target = { x: 0 };
+        const tl = timeline([{ targets: target, parameters: { x: 10, duration: 100 } }], { loop: 1, onComplete });
+        cleanups.push(() => tl.revert());
+        advance(150);
+        expect(onComplete).not.toHaveBeenCalled();
+        advance(100);
+        expect(onComplete).toHaveBeenCalledTimes(1);
+    });
+
+    test("an unknown step throws a PixiError", () => {
+        useManualDriver();
+        expect(() => timeline([{ targets: { x: 0 }, parameters: { x: 1 } }, { wrong: 1 } as any])).toThrow(
+            PixiError,
+        );
+        expect(getAnimejsDriver().running).toBe(0);
     });
 });
 

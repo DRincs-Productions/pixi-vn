@@ -17,6 +17,7 @@ export type {
     AnimejsSequenceStep,
     AnimejsTimingOptions,
 } from "./interfaces/AnimejsOptions";
-export { animate, createTimeline } from "./utils";
+export { animate, createTimeline, timeline } from "./utils";
+export type { TimelineStep } from "./types/TimelineStep";
 
 RegisteredTickers.add(AnimejsTicker, "animejs");

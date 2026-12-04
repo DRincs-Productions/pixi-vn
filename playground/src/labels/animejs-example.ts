@@ -1,4 +1,4 @@
-import { animate, animejs, getAnimejsDriver, setAnimejsDriver } from "@drincs/pixi-vn/animejs";
+import { animate, animejs, getAnimejsDriver, setAnimejsDriver, timeline } from "@drincs/pixi-vn/animejs";
 import { Assets, canvas, showImage } from "@drincs/pixi-vn/canvas";
 import { narration } from "@drincs/pixi-vn/narration";
 import { default as PIXI } from "@drincs/pixi-vn/pixi.js";
@@ -98,6 +98,54 @@ registerTestLabel(
             ]);
             narration.dialogue = {
                 text: "A moves first (0.8 s); then A rotates +180° and B rotates -180° together (0.8 s). Close this label to go back to the menu.",
+            };
+        },
+    ],
+    CATEGORY,
+);
+
+registerTestLabel(
+    "animejs-timeline-example",
+    "Animejs: timeline (declarative steps: add, label, call, timer, sync)",
+    [
+        async () => {
+            await showTargets();
+            narration.dialogue = {
+                text: "Continue to run timeline(): A moves right (0.8 s); at label 'spin' A rotates while B is synced in to shrink; a call turns B red; after a 0.5 s timer A goes back.",
+            };
+        },
+        () => {
+            const spriteA = canvas.find(a);
+            const spriteB = canvas.find(b);
+            if (!spriteA || !spriteB) {
+                return;
+            }
+            const shrinkB = animate(spriteB.scale, {
+                x: 0.5,
+                y: 0.5,
+                duration: 800,
+                ease: "inOutQuad",
+                autoplay: false,
+            });
+            timeline([
+                { targets: spriteA, parameters: { x: canvas.width * 0.5, duration: 800, ease: "inOutQuad" } },
+                { label: "spin" },
+                {
+                    targets: spriteA,
+                    parameters: { rotation: Math.PI * 2, duration: 800, ease: "linear" },
+                    position: "spin",
+                },
+                { sync: shrinkB, position: "spin" },
+                {
+                    call: () => {
+                        spriteB.tint = 0xff0000;
+                    },
+                },
+                { timer: { duration: 500 } },
+                { targets: spriteA, parameters: { x: canvas.width * 0.3, duration: 800, ease: "inOutQuad" } },
+            ]);
+            narration.dialogue = {
+                text: "Expected: A moves to the center, then A spins once while B shrinks to half, B turns red, a 0.5 s pause, A moves back left (about 2.9 s in all). Not saved by Pixi'VN. Close this label to go back to the menu.",
             };
         },
     ],
