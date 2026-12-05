@@ -13,9 +13,10 @@ import {
     zoomBlurPadding,
 } from "@tickers/utility/filter-effect-utility";
 import { addMotionFilterEffect, componentFilterCenter } from "@canvas/functions/filter-utility";
+import { timedKeyframes } from "@canvas/functions/keyframe-utility";
 import type { ColorType } from "@canvas/types/ColorType";
 import { filters } from "@drincs/pixi-vn/filters";
-import type { AnimationOptions } from "@drincs/pixi-vn/motion";
+import type { AnimationOptions } from "@drincs/pixi-vn/animejs";
 import type { Filter, PointData, UPDATE_PRIORITY } from "@drincs/pixi-vn/pixi.js";
 import { tickers } from "@drincs/pixi-vn/tickers";
 import { logger } from "@utils/log-utility";
@@ -386,8 +387,8 @@ export namespace transitions {
             from: number;
             to: number;
             duration?: number;
-            delay?: number | ((index: number, total: number) => number);
-            ease?: unknown;
+            delay?: number;
+            ease?: AnimationOptions["ease"];
             completeOnContinue?: boolean;
             aliasToRemoveAfter?: string[];
             tickerIdToResume?: string[];
@@ -404,7 +405,7 @@ export namespace transitions {
             {
                 duration: args.duration ?? 1,
                 delay: args.delay,
-                ease: args.ease as AnimationOptions["ease"],
+                ease: args.ease,
                 aliasToRemoveAfter: args.aliasToRemoveAfter,
                 tickerIdToResume: args.tickerIdToResume,
             },
@@ -433,8 +434,8 @@ export namespace transitions {
      *
      * A separate, short-lived `canvas.animate` call rather than folding into the main effect's own
      * ticker: the two animate different objects (the component vs. the filter/overlay) with different
-     * keyframe curves, and `motion`'s own sequence support only stages multiple keyframe segments
-     * against a single shared target, not different targets within one ticker.
+     * keyframe curves, and they must stay separate tickers so each one is saved and cleaned up with
+     * its own target.
      */
     function fadeComponentAlongsideEffect(
         alias: string,
@@ -442,7 +443,7 @@ export namespace transitions {
         phase: "in" | "out",
         mainDuration: number,
         priority?: UPDATE_PRIORITY,
-        delay?: AnimationOptions["delay"],
+        delay?: number,
     ): void {
         const fadeDuration = Math.max(mainDuration, 0) / 4;
         if (phase === "in") {
@@ -461,11 +462,7 @@ export namespace transitions {
                 { alpha: [1, 0] },
                 {
                     duration: fadeDuration,
-                    delay:
-                        typeof delay === "function"
-                            ? (index, total) =>
-                                  delay(index, total) + Math.max(mainDuration - fadeDuration, 0)
-                            : (delay ?? 0) + Math.max(mainDuration - fadeDuration, 0),
+                    delay: (delay ?? 0) + Math.max(mainDuration - fadeDuration, 0),
                     completeOnContinue: false,
                 },
                 priority,
@@ -2315,21 +2312,17 @@ export namespace transitions {
         );
         // Repeated offsets make this a hard cut at the final peak, not a crossfade. Using the same
         // duration and delay as the overlays keeps the cut in sync through pause, restore and skip.
-        const visibilityTiming = {
-            duration,
-            delay: options.rest.delay,
-            times: [0, swapTime, swapTime, 1],
-            ease: "linear" as const,
-        };
+        const visibilityTimes = [0, swapTime, swapTime, 1];
+        const visibilityTiming = { duration, delay: options.rest.delay, ease: "linear" as const };
         const oldVisibilityId = canvas.animate(
             oldComponentAlias,
-            { alpha: [oldAlpha, oldAlpha, 0, 0] },
+            timedKeyframes({ alpha: [oldAlpha, oldAlpha, 0, 0] }, visibilityTimes, duration),
             visibilityTiming,
             options.priority,
         );
         const newVisibilityId = canvas.animate(
             alias,
-            { alpha: [0, 0, newAlpha, newAlpha] },
+            timedKeyframes({ alpha: [0, 0, newAlpha, newAlpha] }, visibilityTimes, duration),
             visibilityTiming,
             options.priority,
         );
@@ -2343,8 +2336,8 @@ export namespace transitions {
     /**
      * Adds the optional motion-blur trail of the move/push transitions ({@link MoveInOutProps.motionBlur}):
      * a `MotionBlurFilter` whose velocity ramps up along the movement axis and back to 0, so the
-     * component always ends sharp. Without an explicit `duration` it assumes `motion`'s default 0.3s
-     * tween; a mismatch only shifts when the trail peaks, never leaves it blurred.
+     * component always ends sharp. Without an explicit `duration` it uses the Anime.js default (1 second),
+     * the same as the movement itself.
      */
     function addMoveMotionBlur(
         alias: string,
@@ -2367,7 +2360,7 @@ export namespace transitions {
             filter,
             { [axis]: [0, sign * length, 0] },
             {
-                duration: options.duration ?? 0.3,
+                duration: options.duration ?? 1,
                 delay: options.delay,
                 ease: options.ease,
                 completeOnContinue: options.completeOnContinue,
@@ -2380,7 +2373,7 @@ export namespace transitions {
     /** Timing shared by every ticker of one filter-based transition (see {@link filterTransitionIn}). */
     interface FilterTransitionTiming {
         duration: number;
-        delay?: AnimationOptions["delay"];
+        delay?: number;
         ease?: AnimationOptions["ease"];
         completeOnContinue: boolean;
     }
@@ -2456,11 +2449,7 @@ export namespace transitions {
         const resolvedDuration = duration ?? 1;
         // `sequential`: the new component starts once the replaced one has finished leaving.
         const resolvedDelay =
-            sequential && oldOut.length > 0
-                ? typeof delay === "function"
-                    ? (index: number, total: number) => delay(index, total) + resolvedDuration
-                    : (delay ?? 0) + resolvedDuration
-                : delay;
+            sequential && oldOut.length > 0 ? (delay ?? 0) + resolvedDuration : delay;
         let visibilityId: string | undefined;
         if (waitForOut) {
             visibilityId = canvas.animate(
@@ -3031,12 +3020,11 @@ export namespace transitions {
         const ids = [
             canvas.animate(
                 alias,
-                { scaleX, scaleY },
+                timedKeyframes({ scaleX, scaleY }, times, timing.duration),
                 {
                     duration: timing.duration,
                     delay: timing.delay,
                     ease: timing.ease,
-                    times,
                     completeOnContinue: timing.completeOnContinue,
                     aliasToRemoveAfter,
                 },

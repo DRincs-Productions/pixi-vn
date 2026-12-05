@@ -202,9 +202,11 @@ export default defineConfig((options) => {
                 "@drincs/pixi-vn/tickers",
                 // animation
                 "@drincs/pixi-vn/motion",
+                "@drincs/pixi-vn/animejs",
                 // peer dep — must not be bundled
                 "vite",
                 "pixi-filters",
+                "animejs",
             ],
             outExtension({ format }) {
                 return {

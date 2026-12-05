@@ -379,7 +379,7 @@ export namespace effects {
             angle = 5,
             repetitions = 3,
             decay = 0,
-            ease = "easeInOut",
+            ease = "inOut",
             ...rest
         } = options;
         const prop = axis === "horizontal" ? "x" : "y";
