@@ -1,4 +1,4 @@
-import type { AnimationOptions } from "@drincs/pixi-vn/motion";
+import type { AnimationOptions } from "@drincs/pixi-vn/animejs";
 import type { BaseTransitionProps } from "./transition-props";
 
 export interface ShakeEffectProps extends BaseTransitionProps, AnimationOptions {
@@ -327,7 +327,7 @@ export interface DesaturateEffectProps extends BaseTransitionProps, AnimationOpt
      */
     amount?: number;
     /**
-     * How long the component stays at {@link amount} before recovering back to normal saturation, on
+     * How long (in seconds) the component stays at {@link amount} before recovering back to normal saturation, on
      * top of the fade in/out (each {@link AnimationOptions.duration}).
      * @default 0
      */

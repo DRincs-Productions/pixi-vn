@@ -1,5 +1,5 @@
 import type { ColorType } from "@canvas/types/ColorType";
-import type { AnimationOptions } from "@drincs/pixi-vn/motion";
+import type { AnimationOptions } from "@drincs/pixi-vn/animejs";
 import type { PointData } from "@drincs/pixi-vn/pixi.js";
 
 export interface BaseTransitionProps {
