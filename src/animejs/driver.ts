@@ -8,17 +8,17 @@ import { engine } from "animejs";
  *   the PixiJS render loop and its update priorities. This is the default.
  * - `"animejs"`: Anime.js's own `requestAnimationFrame` loop. It stops by itself when no animation is running and
  *   restarts when one starts, but it is not synchronized with the PixiJS render loop (an animation can lag one frame
- *   behind the render) and ignores {@link AnimejsDriverConfig.priority}.
+ *   behind the render) and ignores {@link DriverConfig.priority}.
  * - `"pixi-auto"`: like `"pixi"`, but the ticker is stopped while no animation is running and started again when
  *   one starts. Only animations created through this module are counted (see {@link trackAnimation}).
  */
-export type AnimejsDriverMode = "pixi" | "animejs" | "pixi-auto";
+export type DriverMode = "pixi" | "animejs" | "pixi-auto";
 
-export interface AnimejsDriverConfig {
+export interface DriverConfig {
     /**
      * @default "pixi"
      */
-    mode?: AnimejsDriverMode;
+    mode?: DriverMode;
     /**
      * The PixiJS ticker that drives the engine (`"pixi"` and `"pixi-auto"` only). If not provided, a dedicated
      * ticker is created, so it also works without a canvas (headless).
@@ -41,7 +41,7 @@ export interface AnimejsDriverConfig {
     pauseOnDocumentHidden?: boolean;
 }
 
-let config: AnimejsDriverConfig = {};
+let config: DriverConfig = {};
 let driverTicker: PixiTicker | undefined;
 let applied = false;
 /** The animations (see {@link trackAnimation}) that are currently running. */
@@ -85,9 +85,9 @@ function apply() {
 
 /**
  * Configures the driver of the Anime.js engine. Call it before creating animations; calling it again replaces the
- * previous configuration. Without a call, the defaults of {@link AnimejsDriverConfig} are used.
+ * previous configuration. Without a call, the defaults of {@link DriverConfig} are used.
  */
-export function setAnimejsDriver(newConfig: AnimejsDriverConfig = {}): void {
+export function setAnimejsDriver(newConfig: DriverConfig = {}): void {
     config = { ...newConfig };
     apply();
 }
@@ -95,8 +95,8 @@ export function setAnimejsDriver(newConfig: AnimejsDriverConfig = {}): void {
 /**
  * The current driver configuration, with the PixiJS ticker (if any) that drives the engine.
  */
-export function getAnimejsDriver(): Required<Pick<AnimejsDriverConfig, "mode">> &
-    AnimejsDriverConfig & { ticker?: PixiTicker; running: number } {
+export function getAnimejsDriver(): Required<Pick<DriverConfig, "mode">> &
+    DriverConfig & { ticker?: PixiTicker; running: number } {
     return { ...config, mode: config.mode ?? "pixi", ticker: driverTicker, running };
 }
 

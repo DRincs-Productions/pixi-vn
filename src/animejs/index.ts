@@ -7,16 +7,20 @@ export {
     setAnimejsDriver,
     trackAnimation,
 } from "./driver";
-export type { AnimejsDriverConfig, AnimejsDriverMode } from "./driver";
+export type { DriverConfig, DriverMode } from "./driver";
+export { fromAnimeAnimation, fromAnimeSequence, type AnimeSequenceStep } from "./functions/from-anime";
 export type {
-    AnimejsAnimationOptions,
-    AnimejsKeyframes,
-    AnimejsSequenceAnimation,
-    AnimejsSequenceLabel,
-    AnimejsSequenceOptions,
-    AnimejsSequenceStep,
-    AnimejsTimingOptions,
-} from "./interfaces/AnimejsOptions";
+    AnimationOptions,
+    Keyframes,
+    Segment,
+    SegmentOptions,
+    SegmentWithOptions,
+    SequenceAnimation,
+    SequenceLabel,
+    SequenceOptions,
+    SequenceStep,
+    TimingOptions,
+} from "./interfaces/AnimationOptions";
 export { animate, createTimeline, timeline } from "./utils";
 export type { TimelineStep } from "./types/TimelineStep";
 

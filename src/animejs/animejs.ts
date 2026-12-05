@@ -7,12 +7,14 @@ import { logger } from "../utils/log-utility";
 import AnimejsTicker from "./components/AnimejsTicker";
 import { ensureAnimejsDriver } from "./driver";
 import type {
-    AnimejsAnimationOptions,
-    AnimejsKeyframes,
-    AnimejsSequenceAnimation,
-    AnimejsSequenceOptions,
-    AnimejsSequenceStep,
-} from "./interfaces/AnimejsOptions";
+    AnimationOptions,
+    Keyframes,
+    SequenceAnimation,
+    Segment,
+    SegmentWithOptions,
+    SequenceOptions,
+    SequenceStep,
+} from "./interfaces/AnimationOptions";
 
 type ElementRef = CanvasBaseInterface<any> | string;
 
@@ -53,20 +55,56 @@ namespace animejs {
      * Animates properties of canvas elements.
      * @param elements The canvas element(s), or their alias(es), to animate.
      * @param keyframes The properties to animate.
-     * @param options The animation options (times are in milliseconds).
+     * @param options The animation options (times are in seconds).
      * @param priority The update priority of the ticker.
      * @returns The id of the ticker, or `undefined` if the ticker was not added.
      * @throws {PixiError} when `keyframes` or `options` contain functions or class instances.
      */
     export function animate<T extends CanvasBaseInterface<any>>(
         elements: T | string | (T | string)[],
-        keyframes: AnimejsKeyframes<T>,
-        options?: AnimejsAnimationOptions,
+        keyframes: Keyframes<T>,
+        options?: AnimationOptions,
+        priority?: UPDATE_PRIORITY,
+    ): string | undefined;
+    /**
+     * Animates a canvas element with a sequence of segments, played one after the other on a timeline (unless a
+     * segment sets its own `position`). It is a shorthand for {@link sequence} where every step animates the same
+     * element(s).
+     * @param elements The canvas element(s), or their alias(es), to animate.
+     * @param sequence The segments: `[keyframes]` or `[keyframes, { duration, ease, position, ... }]`.
+     * @param options The options of the whole timeline (times are in seconds).
+     * @param priority The update priority of the ticker.
+     * @returns The id of the ticker, or `undefined` if the ticker was not added.
+     * @throws {PixiError} when `sequence` or `options` contain functions or class instances.
+     * @example
+     * animejs.animate("alien", [
+     *     [{ x: 300 }, { duration: 0.8 }],
+     *     [{ alpha: 0 }, { duration: 0.4, position: "<<" }], // together with the previous segment
+     * ]);
+     */
+    export function animate<T extends CanvasBaseInterface<any>>(
+        elements: T | string | (T | string)[],
+        sequence: (Segment<T> | SegmentWithOptions<T>)[],
+        options?: SequenceOptions,
+        priority?: UPDATE_PRIORITY,
+    ): string | undefined;
+    export function animate<T extends CanvasBaseInterface<any>>(
+        elements: T | string | (T | string)[],
+        keyframes: Keyframes<T> | (Segment<T> | SegmentWithOptions<T>)[],
+        options?: AnimationOptions | SequenceOptions,
         priority?: UPDATE_PRIORITY,
     ): string | undefined {
-        keyframes = exportable(keyframes, "keyframes", "animejs.animate");
-        options = exportable(options, "options", "animejs.animate");
         const aliases = (Array.isArray(elements) ? elements : [elements]).map(aliasOf);
+        if (Array.isArray(keyframes)) {
+            const target = aliases.length === 1 ? aliases[0] : aliases;
+            const steps = keyframes.map(([segment, segmentOptions]): SequenceAnimation => {
+                const { position, ...timing } = segmentOptions ?? {};
+                return { target, keyframes: segment, options: timing, position };
+            });
+            return sequence(steps, options as SequenceOptions, priority);
+        }
+        keyframes = exportable(keyframes, "keyframes", "animejs.animate");
+        options = exportable(options, "options", "animejs.animate") as AnimationOptions;
         const ticker = new AnimejsTicker(
             { keyframes, options },
             { priority, canvasElementAliases: aliases },
@@ -78,19 +116,19 @@ namespace animejs {
      * Animates canvas elements with a timeline: every step animates one or more elements, and is placed on the
      * timeline with its own options and position. Labels (`{ label: "name" }`) name points of the timeline.
      * @param sequence The steps of the timeline.
-     * @param options The options of the whole timeline (times are in milliseconds).
+     * @param options The options of the whole timeline (times are in seconds).
      * @param priority The update priority of the ticker.
      * @returns The id of the ticker, or `undefined` if the ticker was not added.
      * @throws {PixiError} when `sequence` or `options` contain functions or class instances.
      * @example
      * animejs.sequence([
-     *     { target: "alien", keyframes: { x: 300 }, options: { duration: 800 } },
-     *     { target: "bird", keyframes: { alpha: 0 }, options: { duration: 400 }, position: "<<" }, // together with the previous step
+     *     { target: "alien", keyframes: { x: 300 }, options: { duration: 0.8 } },
+     *     { target: "bird", keyframes: { alpha: 0 }, options: { duration: 0.4 }, position: "<<" }, // together with the previous step
      * ]);
      */
     export function sequence(
-        sequence: AnimejsSequenceStep[],
-        options?: AnimejsSequenceOptions,
+        sequence: SequenceStep[],
+        options?: SequenceOptions,
         priority?: UPDATE_PRIORITY,
     ): string | undefined {
         sequence = exportable(sequence, "sequence", "animejs.sequence");
@@ -98,7 +136,7 @@ namespace animejs {
         const aliases = [
             ...new Set(
                 sequence.flatMap((step) => {
-                    const target = (step as AnimejsSequenceAnimation).target;
+                    const target = (step as SequenceAnimation).target;
                     return target === undefined ? [] : Array.isArray(target) ? target : [target];
                 }),
             ),
@@ -117,7 +155,7 @@ namespace animejs {
      * @param filter The filter to animate, or `undefined` to animate a plain number (then `keyframes` is for example
      * `{ value: [0, 1] }` and `apply` is required).
      * @param keyframes The properties of the filter (or the plain value) to animate.
-     * @param options The animation options (times are in milliseconds).
+     * @param options The animation options (times are in seconds).
      * @param priority The update priority of the ticker.
      * @param apply Called on every frame with the current value (when there is no `filter`).
      * @param cleanup Called once, when the animation completes, to detach/destroy the filter or tear down what `apply` drives.
@@ -128,7 +166,7 @@ namespace animejs {
         elements: string | string[],
         filter: Filter | undefined,
         keyframes: Record<string, any>,
-        options?: AnimejsAnimationOptions,
+        options?: AnimationOptions,
         priority?: UPDATE_PRIORITY,
         apply?: (value: number) => void,
         cleanup?: () => void,

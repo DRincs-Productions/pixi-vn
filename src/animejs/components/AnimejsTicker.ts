@@ -12,23 +12,26 @@ import type { Ticker, TickerArgs } from "@drincs/pixi-vn/tickers";
 import sha1 from "crypto-js/sha1";
 import { animate, createTimeline, type JSAnimation, type Timeline } from "animejs";
 import {
-    type AnimejsAnimationOptions,
-    type AnimejsKeyframes,
-    type AnimejsSequenceAnimation,
-    type AnimejsSequenceOptions,
-    type AnimejsSequenceStep,
+    type AnimationOptions,
+    type Keyframes,
+    type SequenceAnimation,
+    type SequenceOptions,
+    type SequenceStep,
     splitOptions,
+    toAnimeKeyframes,
+    toAnimePosition,
     toAnimeTiming,
-} from "../interfaces/AnimejsOptions";
+    toMs,
+} from "../interfaces/AnimationOptions";
 
 type Playback = JSAnimation | Timeline;
 
 interface TArgs extends TickerArgs {
     /** The properties to animate: of the canvas elements (default) or, with `filterRef`/`valueRef`, of a filter. */
-    keyframes?: AnimejsKeyframes | Record<string, any>;
+    keyframes?: Keyframes | Record<string, any>;
     /** A timeline of steps. When present, `keyframes` is ignored. */
-    sequence?: AnimejsSequenceStep[];
-    options?: AnimejsAnimationOptions | AnimejsSequenceOptions;
+    sequence?: SequenceStep[];
+    options?: AnimationOptions | SequenceOptions;
     /**
      * Identifies the live filter this ticker drives ("the `index`-th entry of `canvas.find(alias).filters`") in plain
      * data, so a ticker rebuilt from a save can find the real `Filter`. `detach` records that the original ticker had a
@@ -45,11 +48,11 @@ interface TArgs extends TickerArgs {
      * starts from the same values instead of the ones the elements have now.
      */
     startState?: object;
-    /** The time (in milliseconds) the animation had reached when it was saved. */
+    /** The time (in milliseconds, the Anime.js unit: it is internal) the animation had reached when it was saved. */
     time?: number;
 }
 
-interface AnimejsTickerOptions {
+interface TickerOptions {
     /** The filter to animate. Not saved: a rebuilt ticker finds it again from `args.filterRef`. */
     filter?: Filter;
     /** Called on every frame with the current value of the animated number (when there is no `filter`). */
@@ -91,7 +94,7 @@ export default class AnimejsTicker implements Ticker<TArgs> {
      * @param args The arguments that you want to pass to the ticker.
      * @param options The options of the ticker.
      */
-    constructor(args: TArgs, options?: AnimejsTickerOptions) {
+    constructor(args: TArgs, options?: TickerOptions) {
         const {
             duration,
             priority,
@@ -153,7 +156,10 @@ export default class AnimejsTicker implements Ticker<TArgs> {
         if (animation.iterationCount !== Infinity) {
             return time;
         }
-        const { delay = 0, loopDelay = 0, alternate } = this._args.options || {};
+        const options = this._args.options || {};
+        const delay = toMs(options.delay ?? 0);
+        const loopDelay = toMs(options.loopDelay ?? 0);
+        const alternate = options.alternate;
         const cycle = (animation.iterationDuration + loopDelay) * (alternate ? 2 : 1);
         if (!(cycle > 0) || !Number.isFinite(cycle) || time <= delay) {
             return time;
@@ -173,20 +179,20 @@ export default class AnimejsTicker implements Ticker<TArgs> {
             const timeline = createTimeline({ ...common, onComplete } as any);
             for (const step of this._args.sequence) {
                 if ("label" in step) {
-                    timeline.label(step.label, step.position as any);
+                    timeline.label(step.label, toAnimePosition(step.position) as any);
                     continue;
                 }
-                const { target, keyframes, options, position } = step as AnimejsSequenceAnimation;
+                const { target, keyframes, options, position } = step as SequenceAnimation;
                 const aliases = Array.isArray(target) ? target : [target];
                 timeline.add(
                     aliases.map((alias) => this.createItem(alias)) as any,
-                    { ...keyframes, ...toAnimeTiming(options) } as any,
-                    position as any,
+                    { ...toAnimeKeyframes(keyframes), ...toAnimeTiming(options) } as any,
+                    toAnimePosition(position) as any,
                 );
             }
             return timeline;
         }
-        const keyframes = this._args.keyframes;
+        const keyframes = toAnimeKeyframes(this._args.keyframes);
         if (this.filter) {
             return animate(
                 this.createFilterItem() as any,
@@ -348,7 +354,7 @@ export default class AnimejsTicker implements Ticker<TArgs> {
 
     private initFilter(
         args: TArgs,
-        options: Pick<AnimejsTickerOptions, "filter" | "apply" | "cleanup">,
+        options: Pick<TickerOptions, "filter" | "apply" | "cleanup">,
     ) {
         // No live filter (a ticker rebuilt from a save): find it again from `filterRef`.
         const resolved = options.filter
