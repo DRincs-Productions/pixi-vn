@@ -9,6 +9,7 @@ import {
 } from "@tickers/utility/filter-effect-utility";
 import { canvas, transitions, type CanvasBaseInterface } from "../src/canvas";
 import { filters } from "../src/filters";
+import { splitTimedKeyframes } from "./helpers/timed-keyframes";
 import {
     applySplitTransition,
     cleanupFilterTransition,
@@ -322,13 +323,14 @@ describe("tvIn/tvOut", () => {
         transitions.tvOut("alias", { lineThickness: 0.1, brightness: 2 });
 
         const [, keyframes, options] = animate.mock.calls[0] as [string, any, any];
-        expect(keyframes.scaleX).toEqual([2, 2, 0]);
-        expectCloseArray(keyframes.scaleY, [3, 0.3, 0.3]);
-        expect(options.times).toEqual([0, 0.55, 1]);
+        const scaleX = splitTimedKeyframes(keyframes.scaleX);
+        expect(scaleX.values).toEqual([2, 2, 0]);
+        expectCloseArray(splitTimedKeyframes(keyframes.scaleY).values, [3, 0.3, 0.3]);
+        expectCloseArray(scaleX.times, [0, 0.55, 1]);
         expect(options.aliasToRemoveAfter).toEqual(["alias"]);
         const [glow, crt] = filterCalls(animateFilter);
         expect(glow[1]).toBeInstanceOf(filters.AdjustmentFilter);
-        expect(glow[2].brightness).toEqual([1, 2, 2]);
+        expect(splitTimedKeyframes(glow[2].brightness).values).toEqual([1, 2, 2]);
         expect(crt[1]).toBeInstanceOf(filters.CRTFilter);
     });
 
@@ -339,8 +341,8 @@ describe("tvIn/tvOut", () => {
         await transitions.tvIn("alias", target, { lineThickness: 0.1, scanlines: false });
 
         const [, keyframes] = animate.mock.calls[0] as [string, any, any];
-        expect(keyframes.scaleX).toEqual([0, 2, 2]);
-        expectCloseArray(keyframes.scaleY, [0.3, 0.3, 3]);
+        expect(splitTimedKeyframes(keyframes.scaleX).values).toEqual([0, 2, 2]);
+        expectCloseArray(splitTimedKeyframes(keyframes.scaleY).values, [0.3, 0.3, 3]);
         expect(target.scale.x).toBe(0);
         expect(animateFilter).toHaveBeenCalledTimes(1);
     });

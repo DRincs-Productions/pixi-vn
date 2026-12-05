@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { canvas, transitions } from "../src/canvas";
 import { filters } from "../src/filters";
 import { tickers } from "../src/tickers";
+import { splitTimedKeyframes } from "./helpers/timed-keyframes";
 
 /**
  * `animateOldComponentOut`: when an `xIn` replaces an existing element, the replaced one leaves with the
@@ -67,13 +68,13 @@ describe("animateOldComponentOut", () => {
         const animate = vi.spyOn(canvas, "animate").mockReturnValue("visibility");
         const next = sprite();
         next.alpha = 0.6;
-        const delay = (index: number, total: number) => index + total;
-        await transitions[transition]("alias", next, { duration: 2, delay, fadeComponent: false });
+        await transitions[transition]("alias", next, { duration: 2, delay: 0.3, fadeComponent: false });
         expect(next.alpha).toBe(0);
         const call = animate.mock.calls[0];
         expect(call[1]).toEqual({ alpha: [0, 0.6] });
         expect((call[2] as any).duration).toBe(0);
-        expect((call[2] as any).delay(0, 1)).toBe(3);
+        // Starts once the old component has left: its own delay plus the exit duration.
+        expect((call[2] as any).delay).toBe(2.3);
     });
 
     test.each(["glitchIn", "warpIn"] as const)("%s does not wait without an exit animation", async (transition) => {
@@ -107,14 +108,17 @@ describe("animateOldComponentOut", () => {
         const outgoing = spy.mock.calls.find((c) => c[0] === "alias_temp_flash")!;
         const incoming = spy.mock.calls.find((c) => c[0] === "alias")!;
         expect((outgoing[3] as any).aliasToRemoveAfter).toEqual(["alias_temp_flash"]);
-        expect((incoming[2] as any).alpha).toEqual([1, 1, 0]);
+        const incomingAlpha = splitTimedKeyframes((incoming[2] as any).alpha);
+        expect(incomingAlpha.values).toEqual([1, 1, 0]);
         const timing = incoming[3] as any;
         expect(timing.duration).toBeCloseTo(1.95);
         expect(timing.delay).toBe(0.4);
         expect(animate).toHaveBeenCalledTimes(2);
+        const visibilityTimes = splitTimedKeyframes((animate.mock.calls[1][1] as any).alpha).times;
+        // A hard cut: two keyframes at the same offset, the moment the incoming overlay starts fading.
+        expect(visibilityTimes[1]).toBe(visibilityTimes[2]);
+        expect(visibilityTimes[1]).toBeCloseTo(incomingAlpha.times[1]);
         const visibility = animate.mock.calls[1][2] as any;
-        expect(visibility.times[1]).toBe(visibility.times[2]);
-        expect(visibility.times[1]).toBeCloseTo(timing.times[1]);
         expect(visibility.duration).toBe(timing.duration);
         expect(visibility.delay).toBe(timing.delay);
         expect(tickers.completeOnStepEnd).toHaveBeenCalledTimes(4);

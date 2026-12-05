@@ -2,6 +2,8 @@ import { default as PIXI } from "@drincs/pixi-vn/pixi.js";
 import { engine } from "animejs";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { canvas } from "../src/canvas";
+import { timedKeyframes } from "../src/canvas/functions/keyframe-utility";
+import { filters } from "../src/filters";
 import RegisteredTickers from "../src/tickers/decorators/RegisteredTickers";
 import { tickers } from "../src/tickers";
 import {
@@ -15,17 +17,15 @@ import {
 } from "../src/animejs";
 import { PixiError } from "../src/core";
 import AnimejsTicker from "../src/animejs/components/AnimejsTicker";
+import { toAnimeKeyframes, toAnimePosition } from "../src/animejs/interfaces/AnimationOptions";
 
 /**
- * Anime.js reads the time with `performance.now` bound at import, so the clock is replaced before it is imported
- * (`vi.hoisted` runs first). Time then only moves when a test moves it, and it never goes back: the engine ignores
- * timestamps older than the last one it saw.
+ * Anime.js reads the time with `performance.now` bound at import, which happens in the setup files, so the tests
+ * drive the controllable clock installed by tests/webaudio-setup.ts. Time then only moves when a test moves it, and
+ * it never goes back: the engine ignores timestamps older than the last one it saw.
  */
-const clock = vi.hoisted(() => {
-    const state = { time: 10_000 };
-    performance.now = () => state.time;
-    return state;
-});
+const clock: { time: number } = (globalThis as any).__pixivnTestClock;
+clock.time = Math.max(10_000, performance.now());
 
 /**
  * Drives the Anime.js engine deterministically: the driver gets a PixiJS ticker that never starts by itself, and the
@@ -286,7 +286,7 @@ describe("animejs.animate (tracked)", () => {
         const id = animejs.animate(
             ["a", "b"],
             { x: 100, scaleX: 3, pivotX: 10 },
-            { duration: 1000, ease: "linear" },
+            { duration: 1, ease: "linear" },
         );
         expect(id).toBeDefined();
         advance(2000);
@@ -296,6 +296,28 @@ describe("animejs.animate (tracked)", () => {
             expect(elements[alias].pivot.x).toBe(10);
         }
         expect(elements.a.scale.y).toBe(1);
+    });
+
+    test("an ease given as four numbers is a cubic Bézier curve, and stays serializable", () => {
+        const { advance } = useManualDriver();
+        const id = animejs.animate("a", { x: 100 }, { duration: 1, ease: [0.9, 0, 1, 0.1] });
+        expect(tickers.find(id!)?.args.options.ease).toEqual([0.9, 0, 1, 0.1]);
+        advance(500);
+        // A strong ease-in: far behind the linear 50 at half time.
+        expect(elements.a.x).toBeLessThan(15);
+        advance(600);
+        expect(elements.a.x).toBe(100);
+    });
+
+    test("an unknown ease name (e.g. a motion one) logs a warning", () => {
+        useManualDriver();
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        animejs.animate("a", { x: 1 }, { duration: 0.1, ease: "outQuad" });
+        animejs.animate("a", { x: 1 }, { duration: 0.1, ease: "outBack(2)" });
+        expect(warn).not.toHaveBeenCalled();
+        animejs.animate("a", { x: 1 }, { duration: 0.1, ease: "easeInOut" });
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(String(warn.mock.calls[0].join(" "))).toContain("easeInOut");
     });
 
     test("rejects keyframes that cannot be saved (circular data)", () => {
@@ -308,7 +330,7 @@ describe("animejs.animate (tracked)", () => {
     test("calls tickers.onComplete with the options of the animation when it ends", () => {
         const { advance } = useManualDriver();
         const onComplete = vi.spyOn(tickers, "onComplete");
-        const id = animejs.animate("a", { x: 10 }, { duration: 100, aliasToRemoveAfter: "b", tickerAliasToResume: ["c"] });
+        const id = animejs.animate("a", { x: 10 }, { duration: 0.1, aliasToRemoveAfter: "b", tickerAliasToResume: ["c"] });
         advance(300);
         expect(onComplete).toHaveBeenCalledWith(
             id,
@@ -323,7 +345,7 @@ describe("animejs.animate (tracked)", () => {
 
     test("supports loop, alternate and a spring ease", () => {
         const { advance } = useManualDriver();
-        animejs.animate("a", { x: 100 }, { duration: 1000, ease: "linear", loop: 1, alternate: true });
+        animejs.animate("a", { x: 100 }, { duration: 1, ease: "linear", loop: 1, alternate: true });
         advance(1500);
         expect(elements.a.x).toBeGreaterThan(30);
         expect(elements.a.x).toBeLessThan(70);
@@ -339,7 +361,7 @@ describe("animejs.animate (tracked)", () => {
         useManualDriver();
         const onComplete = vi.spyOn(tickers, "onComplete");
         const ticker = new AnimejsTicker(
-            { keyframes: { x: 50 }, options: { duration: 1000 } },
+            { keyframes: { x: 50 }, options: { duration: 1 } },
             { canvasElementAliases: ["a"] },
         );
         ticker.start();
@@ -351,7 +373,7 @@ describe("animejs.animate (tracked)", () => {
     test("pause(), play() and stop()", () => {
         const { advance } = useManualDriver();
         const ticker = new AnimejsTicker(
-            { keyframes: { x: 100 }, options: { duration: 1000, ease: "linear" } },
+            { keyframes: { x: 100 }, options: { duration: 1, ease: "linear" } },
             { canvasElementAliases: ["a"] },
         );
         ticker.start();
@@ -376,7 +398,7 @@ describe("animejs.animate (tracked)", () => {
     test("autoplay: false does not start on start()", () => {
         const { advance } = useManualDriver();
         const ticker = new AnimejsTicker(
-            { keyframes: { x: 100 }, options: { duration: 100, autoplay: false } },
+            { keyframes: { x: 100 }, options: { duration: 0.1, autoplay: false } },
             { canvasElementAliases: ["a"] },
         );
         ticker.start();
@@ -389,7 +411,7 @@ describe("save and restore", () => {
     test("args are serializable and expose the time reached", () => {
         const { advance } = useManualDriver();
         const ticker = new AnimejsTicker(
-            { keyframes: { x: 100 }, options: { duration: 1000, ease: "linear" } },
+            { keyframes: { x: 100 }, options: { duration: 1, ease: "linear" } },
             { canvasElementAliases: ["a"] },
         );
         ticker.start();
@@ -409,7 +431,7 @@ describe("save and restore", () => {
             "animejs",
             {
                 keyframes: { x: 100 },
-                options: { duration: 1000, ease: "linear" },
+                options: { duration: 1, ease: "linear" },
                 startState: { "a.x": 0 },
                 time: 500,
             },
@@ -434,7 +456,7 @@ describe("save and restore", () => {
         // The driver ticker keeps running for a long time before the animation starts.
         advance(3_600_000);
         const ticker = new AnimejsTicker(
-            { keyframes: { x: 100 }, options: { duration: 1000, ease: "linear" } },
+            { keyframes: { x: 100 }, options: { duration: 1, ease: "linear" } },
             { canvasElementAliases: ["a"] },
         );
         ticker.start();
@@ -449,7 +471,7 @@ describe("save and restore", () => {
         "an infinite loop saves only the position inside the loop (alternate=%s)",
         (alternate) => {
             const { advance } = useManualDriver();
-            const options = { duration: 1000, ease: "linear", loop: true, alternate };
+            const options = { duration: 1, ease: "linear", loop: true, alternate };
             const ticker = new AnimejsTicker({ keyframes: { x: 100 }, options }, { canvasElementAliases: ["a"] });
             ticker.start();
             advance(10 * 60 * 1000 + 250); // ten minutes and a quarter of a cycle
@@ -474,14 +496,177 @@ describe("save and restore", () => {
     );
 });
 
+describe("canvas.animate (through Anime.js)", () => {
+    test("the keyframes form animates canvas elements and returns the ticker id", () => {
+        const { advance } = useManualDriver();
+        const id = canvas.animate(["a", "b"], { x: 100, alpha: [1, 0] }, { duration: 1, ease: "linear" });
+        expect(id).toBeDefined();
+        expect(tickers.find(id!)).toBeInstanceOf(AnimejsTicker);
+        advance(500);
+        expect(elements.a.x).toBeGreaterThan(30);
+        expect(elements.a.x).toBeLessThan(70);
+        advance(700);
+        expect(elements.a.x).toBe(100);
+        expect(elements.b.alpha).toBe(0);
+    });
+
+    test("the sequence form plays the segments one after the other, or at their position", () => {
+        const { advance } = useManualDriver();
+        const id = canvas.animate("a", [
+            [{ x: 100 }, { duration: 0.5, ease: "linear" }],
+            [{ alpha: 0 }, { duration: 0.5, ease: "linear", position: "<<" }],
+            [{ scaleX: 2 }],
+        ]);
+        expect(id).toBeDefined();
+        expect(tickers.find(id!)?.args.sequence).toEqual([
+            { target: "a", keyframes: { x: 100 }, options: { duration: 0.5, ease: "linear" } },
+            { target: "a", keyframes: { alpha: 0 }, options: { duration: 0.5, ease: "linear" }, position: "<<" },
+            { target: "a", keyframes: { scaleX: 2 }, options: {} },
+        ]);
+        advance(250);
+        // The first two segments run together; the third waits for them.
+        expect(elements.a.x).toBeGreaterThan(30);
+        expect(elements.a.alpha).toBeLessThan(0.7);
+        expect(elements.a.scale.x).toBe(1);
+        advance(2000);
+        expect(elements.a.x).toBe(100);
+        expect(elements.a.alpha).toBe(0);
+        expect(elements.a.scale.x).toBe(2);
+    });
+
+    test("keyframes with their own duration (timedKeyframes) reach each value at its offset", () => {
+        const { advance } = useManualDriver();
+        canvas.animate(
+            "a",
+            timedKeyframes({ alpha: [0, 1, 1, 0] }, [0, 0.25, 0.75, 1], 1),
+            { ease: "linear" },
+        );
+        advance(10);
+        expect(elements.a.alpha).toBeLessThan(0.1);
+        advance(240);
+        expect(elements.a.alpha).toBeCloseTo(1, 1);
+        advance(400);
+        expect(elements.a.alpha).toBe(1);
+        advance(250);
+        expect(elements.a.alpha).toBeLessThan(0.5);
+        advance(200);
+        expect(elements.a.alpha).toBe(0);
+    });
+
+    test("filters.animate drives a filter through Anime.js", () => {
+        const { advance } = useManualDriver();
+        const filter = { strength: 0 } as any;
+        (elements.a as any).filters = [filter];
+        const id = filters.animate("a", filter, { strength: [0, 10] }, { duration: 0.2, ease: "linear" });
+        expect(tickers.find(id!)).toBeInstanceOf(AnimejsTicker);
+        advance(100);
+        expect(filter.strength).toBeGreaterThan(3);
+        expect(filter.strength).toBeLessThan(7);
+        advance(200);
+        expect(filter.strength).toBe(10);
+    });
+});
+
+describe("times in seconds", () => {
+    test("toAnimePosition converts numbers and relative offsets, and keeps labels, '<', '<<' and multipliers", () => {
+        expect(toAnimePosition(1.5)).toBe(1500);
+        expect(toAnimePosition("+=0.5")).toBe("+=500");
+        expect(toAnimePosition("-=.25")).toBe("-=250");
+        expect(toAnimePosition("<<+=0.2")).toBe("<<+=200");
+        expect(toAnimePosition("intro-=1")).toBe("intro-=1000");
+        expect(toAnimePosition("<")).toBe("<");
+        expect(toAnimePosition("<<")).toBe("<<");
+        expect(toAnimePosition("*=0.5")).toBe("*=0.5");
+        expect(toAnimePosition("intro")).toBe("intro");
+        expect(toAnimePosition(undefined)).toBeUndefined();
+    });
+
+    test("toAnimeKeyframes converts the times of nested tweens and keeps the values", () => {
+        expect(
+            toAnimeKeyframes({
+                x: 100,
+                alpha: [0, 1],
+                y: { to: 10, duration: 0.5, delay: 0.1, ease: "linear" },
+                scaleX: [{ from: 0, to: 1, duration: 0.25 }, { to: 2, duration: 0.75 }],
+            }),
+        ).toEqual({
+            x: 100,
+            alpha: [0, 1],
+            y: { to: 10, duration: 500, delay: 100, ease: "linear" },
+            scaleX: [{ from: 0, to: 1, duration: 250 }, { to: 2, duration: 750 }],
+        });
+    });
+
+    test("delay and a position in seconds", () => {
+        const { advance } = useManualDriver();
+        canvas.animate("a", { x: 100 }, { duration: 0.2, delay: 0.3, ease: "linear" });
+        canvas.animate("b", [
+            [{ x: 100 }, { duration: 0.2, ease: "linear" }],
+            [{ alpha: 0 }, { duration: 0.2, ease: "linear", position: "+=0.3" }],
+        ]);
+        advance(250);
+        expect(elements.a.x).toBe(0);
+        expect(elements.b.x).toBe(100);
+        advance(200);
+        expect(elements.a.x).toBeGreaterThan(30);
+        expect(elements.b.alpha).toBe(1);
+        advance(200);
+        expect(elements.a.x).toBe(100);
+        expect(elements.b.alpha).toBeLessThan(0.7);
+        advance(200);
+        expect(elements.b.alpha).toBe(0);
+    });
+
+    test("loopDelay is in seconds, and the saved time of an infinite loop includes it", () => {
+        const { advance } = useManualDriver();
+        const ticker = new AnimejsTicker(
+            { keyframes: { x: 100 }, options: { duration: 0.2, loopDelay: 0.3, loop: true, ease: "linear" } },
+            { canvasElementAliases: ["a"] },
+        );
+        ticker.start();
+        advance(300); // inside the pause after the first iteration
+        expect(elements.a.x).toBe(100);
+        advance(300); // the second iteration has started again from 0
+        expect(elements.a.x).toBeLessThan(70);
+        advance(60_000);
+        expect(ticker.args.time).toBeLessThan(500);
+        ticker.stop();
+    });
+});
+
+test("legacy tickers are registered only when the optional motion subpath is loaded", async () => {
+    await import("../src");
+    const aliases = ["motion", "motion-sequence", "motion-filter"];
+    expect(RegisteredTickers.has("animejs")).toBe(true);
+    for (const alias of aliases) {
+        expect(RegisteredTickers.has(alias)).toBe(false);
+    }
+
+    await import("@drincs/pixi-vn/motion");
+    for (const alias of aliases) {
+        expect(RegisteredTickers.has(alias)).toBe(true);
+    }
+});
+
+describe("Game.init", () => {
+    test("animationDriver configures the Anime.js driver", async () => {
+        const { Game } = await import("../src");
+        await Game.init(undefined as any, { animationDriver: { mode: "animejs" } } as any);
+        expect(getAnimejsDriver().mode).toBe("animejs");
+        expect(engine.useDefaultMainLoop).toBe(true);
+        // Leaves the engine stopped for the other tests.
+        useManualDriver();
+    });
+});
+
 describe("animejs.sequence", () => {
     test("places the steps on the timeline, with positions and labels", () => {
         const { advance } = useManualDriver();
         animejs.sequence([
-            { target: "a", keyframes: { x: 100 }, options: { duration: 500, ease: "linear" } },
+            { target: "a", keyframes: { x: 100 }, options: { duration: 0.5, ease: "linear" } },
             { label: "second" },
-            { target: "b", keyframes: { x: 40 }, options: { duration: 500, ease: "linear" }, position: "second" },
-            { target: "a", keyframes: { alpha: 0 }, options: { duration: 500, ease: "linear" }, position: "<" },
+            { target: "b", keyframes: { x: 40 }, options: { duration: 0.5, ease: "linear" }, position: "second" },
+            { target: "a", keyframes: { alpha: 0 }, options: { duration: 0.5, ease: "linear" }, position: "<" },
         ]);
         advance(250);
         expect(elements.a.x).toBeGreaterThan(30);
@@ -498,9 +683,9 @@ describe("animejs.sequence", () => {
     test('"<<" starts a step together with the previous one, "<" when the previous one ends', () => {
         const { advance } = useManualDriver();
         animejs.sequence([
-            { target: "a", keyframes: { x: 100 }, options: { duration: 500, ease: "linear" } },
-            { target: "b", keyframes: { x: 100 }, options: { duration: 500, ease: "linear" }, position: "<<" },
-            { target: "a", keyframes: { alpha: 0 }, options: { duration: 500, ease: "linear" }, position: "<" },
+            { target: "a", keyframes: { x: 100 }, options: { duration: 0.5, ease: "linear" } },
+            { target: "b", keyframes: { x: 100 }, options: { duration: 0.5, ease: "linear" }, position: "<<" },
+            { target: "a", keyframes: { alpha: 0 }, options: { duration: 0.5, ease: "linear" }, position: "<" },
         ]);
         advance(250);
         expect(elements.b.x).toBeGreaterThan(30);
@@ -529,7 +714,7 @@ describe("animejs.animateFilter", () => {
         const { advance } = useManualDriver();
         const filter = new PIXI.BlurFilter({ strength: 0 });
         const cleanup = vi.fn();
-        animejs.animateFilter("a", filter, { strength: 10 }, { duration: 500, ease: "linear" }, undefined, undefined, cleanup);
+        animejs.animateFilter("a", filter, { strength: 10 }, { duration: 0.5, ease: "linear" }, undefined, undefined, cleanup);
         advance(250);
         expect(filter.strength).toBeGreaterThan(2);
         expect(filter.strength).toBeLessThan(8);
@@ -542,7 +727,7 @@ describe("animejs.animateFilter", () => {
     test("without a filter, apply receives the animated number", () => {
         const { advance } = useManualDriver();
         const apply = vi.fn();
-        animejs.animateFilter("a", undefined, { value: [0, 1] }, { duration: 500, ease: "linear" }, undefined, apply);
+        animejs.animateFilter("a", undefined, { value: [0, 1] }, { duration: 0.5, ease: "linear" }, undefined, apply);
         advance(700);
         expect(apply).toHaveBeenCalled();
         expect(apply).toHaveBeenLastCalledWith(1);
@@ -555,7 +740,7 @@ describe("animejs.animateFilter", () => {
             () => new AnimejsTicker({ keyframes: { value: [0, 1] }, filterRef: { alias: "missing", index: 0 } }),
         ).toThrow();
         const ticker = new AnimejsTicker(
-            { keyframes: { strength: 10 }, options: { duration: 100 } },
+            { keyframes: { strength: 10 }, options: { duration: 0.1 } },
             { filter: new PIXI.BlurFilter() },
         );
         expect(() => JSON.stringify(ticker.args)).not.toThrow();
@@ -567,7 +752,7 @@ describe("integration with the tickers manager", () => {
     test("completeOnContinue registers the ticker to be completed at the end of the step", () => {
         useManualDriver();
         const completeOnStepEnd = vi.spyOn(tickers, "completeOnStepEnd");
-        const id = animejs.animate("a", { x: 10 }, { duration: 1000, completeOnContinue: true });
+        const id = animejs.animate("a", { x: 10 }, { duration: 1, completeOnContinue: true });
         expect(completeOnStepEnd).toHaveBeenCalledWith({ id });
 
         completeOnStepEnd.mockClear();
@@ -575,13 +760,13 @@ describe("integration with the tickers manager", () => {
         expect(completeOnStepEnd).toHaveBeenCalledWith({ id: sequenceId });
 
         completeOnStepEnd.mockClear();
-        animejs.animate("a", { x: 10 }, { duration: 1000 });
+        animejs.animate("a", { x: 10 }, { duration: 1 });
         expect(completeOnStepEnd).not.toHaveBeenCalled();
     });
 
     test("tickers.pause / tickers.resume by canvas alias pause and resume the animation", () => {
         const { advance } = useManualDriver();
-        const id = animejs.animate("a", { x: 100 }, { duration: 1000, ease: "linear" });
+        const id = animejs.animate("a", { x: 100 }, { duration: 1, ease: "linear" });
         advance(200);
         const reached = elements.a.x;
         expect(reached).toBeGreaterThan(0);
@@ -601,7 +786,7 @@ describe("integration with the tickers manager", () => {
 describe("canvas elements found again by alias", () => {
     test("an element replaced during the animation keeps being animated", () => {
         const { advance } = useManualDriver();
-        animejs.animate("a", { x: 100 }, { duration: 1000, ease: "linear" });
+        animejs.animate("a", { x: 100 }, { duration: 1, ease: "linear" });
         advance(300);
         const old = elements.a;
         const replacement = createElement();
@@ -615,7 +800,7 @@ describe("canvas elements found again by alias", () => {
     test("an element that is not on the canvas does not break the animation", () => {
         const { advance } = useManualDriver();
         const onComplete = vi.spyOn(tickers, "onComplete");
-        const id = animejs.animate("missing", { x: 100 }, { duration: 200 });
+        const id = animejs.animate("missing", { x: 100 }, { duration: 0.2 });
         expect(() => advance(500)).not.toThrow();
         expect(onComplete).toHaveBeenCalledWith(id, expect.anything());
     });
@@ -623,7 +808,7 @@ describe("canvas elements found again by alias", () => {
     test("a stopped animation never writes to the element again", () => {
         const { advance } = useManualDriver();
         const ticker = new AnimejsTicker(
-            { keyframes: { x: 100 }, options: { duration: 1000, ease: "linear" } },
+            { keyframes: { x: 100 }, options: { duration: 1, ease: "linear" } },
             { canvasElementAliases: ["a"] },
         );
         ticker.start();
@@ -639,8 +824,8 @@ describe("save and restore (sequences and filters)", () => {
     test("a sequence rebuilt from saved args resumes at the same point of the timeline", () => {
         const { advance } = useManualDriver();
         const sequence = [
-            { target: "a", keyframes: { x: 100 }, options: { duration: 500, ease: "linear" } },
-            { target: "b", keyframes: { x: 40 }, options: { duration: 500, ease: "linear" } },
+            { target: "a", keyframes: { x: 100 }, options: { duration: 0.5, ease: "linear" } },
+            { target: "b", keyframes: { x: 40 }, options: { duration: 0.5, ease: "linear" } },
         ];
         const ticker = new AnimejsTicker({ sequence }, { canvasElementAliases: ["a", "b"] });
         ticker.start();
@@ -672,7 +857,7 @@ describe("save and restore (sequences and filters)", () => {
             "a",
             filter,
             { strength: 10 },
-            { duration: 1000, ease: "linear" },
+            { duration: 1, ease: "linear" },
             undefined,
             undefined,
             () => {},

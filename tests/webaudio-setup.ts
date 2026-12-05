@@ -13,6 +13,18 @@
  */
 
 // ---------------------------------------------------------------------------
+// Controllable clock. Anime.js binds `performance.now` when it is imported (through tests/setup.ts,
+// before any test file runs), so a test cannot replace it later. Every module reads this wrapper
+// instead: it is the real clock until a test sets `__pixivnTestClock.time` (see tests/animejs.test.ts).
+// ---------------------------------------------------------------------------
+{
+    const realNow = performance.now.bind(performance);
+    const testClock: { time?: number } = {};
+    (globalThis as any).__pixivnTestClock = testClock;
+    performance.now = () => testClock.time ?? realNow();
+}
+
+// ---------------------------------------------------------------------------
 // AudioParam
 // ---------------------------------------------------------------------------
 if (typeof (globalThis as any).AudioParam === "undefined") {

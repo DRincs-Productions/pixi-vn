@@ -1,7 +1,9 @@
 import { default as PIXI } from "@drincs/pixi-vn/pixi.js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { canvas, effects } from "../src/canvas";
+import type { TimedKeyframe } from "../src/canvas/functions/keyframe-utility";
 import { filters } from "../src/filters";
+import { splitTimedKeyframes } from "./helpers/timed-keyframes";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -163,7 +165,7 @@ describe("swayEffect", () => {
         // but the oscillation still alternates sign each repetition (a sine-like sway, not a
         // one-directional push).
         expect(keyframes.x).toEqual([100, 110, 100, 90, 100]);
-        expect(options.ease).toBe("easeInOut");
+        expect(options.ease).toBe("inOut");
     });
 });
 
@@ -450,14 +452,16 @@ describe("desaturateEffect", () => {
         const [, filter, keyframes, options] = animateSpy.mock.calls[0] as [
             string,
             InstanceType<typeof filters.AdjustmentFilter>,
-            { saturation: number[] },
-            { duration: number; times: number[] },
+            { saturation: TimedKeyframe[] },
+            { duration: number },
         ];
         expect(filter).toBeInstanceOf(filters.AdjustmentFilter);
-        expect(keyframes.saturation).toEqual([1, 0.2, 0.2, 1]);
         // total = duration*2 + holdDuration = 2.5; the two middle stops mark the hold window.
         expect(options.duration).toBe(2.5);
-        expect(options.times).toEqual([0, 0.4, 0.6, 1]);
+        expect(splitTimedKeyframes(keyframes.saturation)).toEqual({
+            values: [1, 0.2, 0.2, 1],
+            times: [0, 0.4, 0.6, 1],
+        });
     });
 });
 
