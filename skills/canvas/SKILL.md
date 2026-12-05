@@ -57,7 +57,7 @@ this skill is about the underlying rendering primitives.
   stage as a sibling of `gameLayer` (`canvas.layers.add`/`get`/`remove`) — see `pixi-vn-ui`
   for that API, it's how UI layers (HTML or PixiJS) are built on top of the canvas.
 - **Tickers** are how frame-based animation and effects work under the hood; `canvas.animate(...)`
-  (built on the `motion` library) is the high-level way to animate numeric properties over time,
+  (built on [Anime.js](https://animejs.com) since v1.10.0, times in seconds) is the high-level way to animate numeric properties over time,
   and it is what all the built-in transition helpers use internally. Running tickers are managed
   through the separate **`tickers`** singleton (also from `@drincs/pixi-vn`, not a member of
   `canvas` — the old `canvas.tickers` is a deprecated alias of it).
@@ -161,100 +161,26 @@ Custom components can reuse the same mechanism with `EventSuppressor`: emit sava
 the events emitted through the suppressor are silenced (pointer events are not), and nested or
 concurrent `run` calls keep them silenced until the last one finishes, even if one throws.
 
-## Playing a frame animation (spritesheet)
+## Animation
 
-```ts
-import { AnimatedSprite, Assets, canvas, showAnimatedSprite } from "@drincs/pixi-vn";
+Read [animations.md](animations.md) for property animation with `canvas.animate`, sequences,
+filter animation, spritesheet playback with `AnimatedSprite`, and the AnimatorKit Editor workflow.
 
-// usually registered in the assets manifest (see pixi-vn-assets)
-Assets.add({ alias: "explosion", src: "https://pixijs.com/assets/spritesheet/mc.json" });
-
-// all frames of a spritesheet JSON, in natural order ("frame2" before "frame10");
-// the alias of the component is also the alias of the spritesheet
-await showAnimatedSprite("explosion", {
-    anchor: 0.5,
-    align: 0.5,
-    animationSpeed: 0.5, // plays by default; pass autoPlay: false to start stopped
-});
-// a different alias for the component: (alias, spritesheetAlias, options)
-await showAnimatedSprite("explosion2", "explosion", { align: { x: 0.8, y: 0.5 } });
-// a named animation of the spritesheet (its "animations" field)
-await showAnimatedSprite("hero", { spritesheet: "hero-sheet", animation: "walk" });
-// chosen frames, optionally with a duration in ms each
-await showAnimatedSprite("blink", {
-    spritesheet: "hero-sheet",
-    frames: [{ texture: "eyes_open.png", time: 2000 }, "eyes_closed.png"],
-});
-// per-frame "duration" stored in the JSON (Aseprite / TexturePacker exports)
-await showAnimatedSprite("digits", { spritesheet: "digits", useFrameDurations: true });
-// separate images instead of a spritesheet
-await showAnimatedSprite("flag", { frames: ["flag1", "flag2", "flag3"] });
-
-// (alias, options): the alias is the spritesheet; { animation } alone also uses the alias as spritesheet
-await showAnimatedSprite("fighter", { align: 0.5, animationSpeed: 0.4 });
-await showAnimatedSprite("hero-sheet", { animation: "run" }, { align: 0.5 });
-
-const hero = canvas.find<AnimatedSprite>("hero");
-hero?.stop(); // play(), gotoAndStop(n), gotoAndPlay(n), loop, animationSpeed, currentFrame
-```
-
-React to the animation with the `"complete"` (end of a non-looping animation), `"loop"` and
-`"frameChange"` events, not with the PixiJS `onComplete`/`onLoop`/`onFrameChange` callbacks: events
-registered with `@eventDecorator()` are saved and restored like pointer events, callbacks are not.
-Listeners receive `(component)`, or `(currentFrame, component)` for `"frameChange"`, and are not
-called while frames load or a save is restored.
-
-```ts
-import { AnimatedSprite, canvas, eventDecorator, showAnimatedSprite } from "@drincs/pixi-vn";
-
-export class ExplosionEvents {
-    @eventDecorator()
-    static remove(component: AnimatedSprite) {
-        canvas.remove(component.label);
-    }
-}
-
-const explosion = await showAnimatedSprite("explosion", { loop: false });
-explosion.on("complete", ExplosionEvents.remove);
-```
-
-`addAnimatedSprite`/`showAnimatedSprite` mirror `addImage`/`showImage` and return an `AnimatedSprite`.
-The second argument is an `AnimatedSpriteSource` (or a string, shorthand for `{ spritesheet }`); if
-omitted, the alias itself is used as the spritesheet alias. The source holds only aliases and frame
-names, which is what gets saved: on load/go-back the frames are rebuilt from it and the current frame,
-playing state, `loop` and `animationSpeed` are restored. Building one by hand:
-`new AnimatedSprite(options, source)` then `await sprite.load()` (frame/playing state set before
-`load()`, e.g. `setFrame(3, true)`, is applied once loaded). Frames can only come from a `source`:
-there is no `Texture[]` constructor, and `AnimatedSprite.fromFrames`/`fromImages` throw, because raw
-textures can't be saved. Available since `@drincs/pixi-vn` 1.9.9.
-`getSpritesheet(alias)` and `getAnimatedSpriteFrames(source)` are exported for custom components.
-
-`.aseprite`/`.ase` files (Aseprite, LibreSprite) and `.pxo` files (Pixelorama) can be converted at build
-time into spritesheets that `AnimatedSprite` uses directly, using the AssetPack plugin
-[`@drincs/assetpack-plugin-aseprite`](https://www.npmjs.com/package/@drincs/assetpack-plugin-aseprite).
-Tags become named `animation`s, and `useFrameDurations: true` applies the exported frame timing. The
-quickest setup is `npm create pixi-vn@latest add aseprite`.
-
-## Transitions, effects and animations
+## Transitions and effects
 
 The full reference is in **`transitions-effects.md`** in this same skill folder — read it before
-writing any transition or animation. In short:
+writing a transition or using the built-in effects. In short:
 
 - **Transition helpers** (`showWithDissolve`/`removeWithDissolve`, `showWithFade`/`removeWithFade`,
   `moveIn`/`moveOut`, `zoomIn`/`zoomOut`, `pushIn`/`pushOut`, plus the generic `transitions.*`
   reveals: wipe, iris, split, flash, blur, pixelate, ...) all take
   `(alias, componentOrUrl?, props?, priority?)` and replace whatever is registered under `alias`.
   `props.completeOnContinue` (default `true`) finishes the transition when the player advances.
-- **`canvas.animate(componentOrAlias, keyframes, options)`** is the primitive every transition is
-  built on (motion's `animate` semantics) and is saved/restored with the game — prefer it over your
-  own `requestAnimationFrame` loop. For UI that isn't part of the saved scene, use the raw `animate`
-  from `@drincs/pixi-vn/motion`.
 - **`effects.*`** (e.g. `effects.shakeEffect`) are ready-made articulated animations; the filter-based
   ones (and custom transitions) use `filters.animate` from `@drincs/pixi-vn/filters`.
 
 Docs: [canvas-transition](https://pixi-vn.com/start/canvas-transition),
-[canvas-articulated-animations-effects](https://pixi-vn.com/start/canvas-articulated-animations-effects),
-[canvas-motion](https://pixi-vn.com/start/canvas-motion).
+[canvas-articulated-animations-effects](https://pixi-vn.com/start/canvas-articulated-animations-effects).
 
 ## Frame tickers
 

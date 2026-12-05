@@ -29,7 +29,7 @@ import {
   pushOut, // new image pushes the old one off-screen
 } from "@drincs/pixi-vn";
 
-// change background with a 1s dissolve ("bg-forest" is a manifest alias)
+// change background with a 1 s dissolve (all times are in seconds) ("bg-forest" is a manifest alias)
 await showWithDissolve("background", "bg-forest", { duration: 1 });
 
 // slide a character sprite in from the left
@@ -39,10 +39,13 @@ await moveIn("liam", "liam-neutral", { direction: "left", duration: 0.5 });
 zoomOut("liam", { direction: "right", duration: 0.5 });
 ```
 
-`props` extends `AnimationOptions` from `motion` (e.g. `duration`, `ease`) plus a
-`completeOnContinue` flag (default `true`) that finishes the transition immediately when the
-player advances the narration before the animation ends — leave this at its default unless you
-specifically want an animation to be interruptible/ignored.
+`props` extends `AnimationOptions` from `@drincs/pixi-vn/animejs` — the
+[Anime.js](https://animejs.com/documentation/animation) timing options, with **times in
+seconds** as in the rest of Pixi'VN (`duration`, `delay`, `loop`, `alternate`, `ease` such as `"outQuad"`/`"inOutSine"`,
+`spring`, ...) — plus a `completeOnContinue` flag (default `true`) that finishes the transition
+immediately when the player advances the narration before the animation ends — leave this at its
+default unless you specifically want an animation to be interruptible/ignored. Since **v1.10.0**;
+before that the options were `motion`'s (see `pixi-vn-migration`).
 
 ### Generic reveal/filter transitions: wipe, iris, split, flash, blur, pixelate, glitch, twist, warp, ripple, noiseDissolve, tv, pinch
 
@@ -148,7 +151,7 @@ A custom transition is just a plain function that adds/replaces a component and 
 
 ```ts
 import { canvas, ImageSprite, UPDATE_PRIORITY } from "@drincs/pixi-vn";
-import { AnimationOptions } from "@drincs/pixi-vn/motion";
+import type { AnimationOptions } from "@drincs/pixi-vn/animejs";
 
 export default async function showWithDissolve(
   alias: string,
@@ -208,7 +211,7 @@ exactly how `transitions.blurIn`/`blurOut`/`pixelateIn`/`pixelateOut` are implem
 ```ts
 import { canvas, ImageSprite, UPDATE_PRIORITY } from "@drincs/pixi-vn";
 import { filters } from "@drincs/pixi-vn/filters";
-import { AnimationOptions } from "@drincs/pixi-vn/motion";
+import type { AnimationOptions } from "@drincs/pixi-vn/animejs";
 
 export default async function blurIn(
   alias: string,
@@ -300,7 +303,7 @@ await effects.punchEffect("liam", {
 });
 await effects.punchEffect("liam", { mode: "rotation", strength: 20 });
 
-// low-level: animate arbitrary numeric properties with motion-style keyframes
+// low-level: animate arbitrary numeric properties with keyframe arrays (times in seconds)
 canvas.animate("liam", { alpha: [0, 1], y: [50, 0] }, { duration: 0.8 });
 ```
 
@@ -367,11 +370,4 @@ look like nothing happened. Build a custom one the same way: construct any `filt
 this section) - `AdjustmentFilter`/`HslAdjustmentFilter` (color grading), `CRTFilter`/`OldFilmFilter`
 (retro looks), and `BloomFilter`/`AdvancedBloomFilter` (glow) are good starting points not covered above.
 
-`canvas.animate(componentOrAlias, keyframes, options, priority)` is the primitive all transition
-helpers are built on ([motion's `animate`](https://motion.dev/docs/animate) semantics: keyframes
-are arrays of target values, `options` supports `duration`, `ease`, `repeat`, etc.). Pixi'VN tracks
-animation state so it can be saved/restored — this is why you should prefer `canvas.animate`
-(or the transition helpers) over driving PixiJS directly with your own `requestAnimationFrame` loop.
-For UI that is _not_ part of the saved scene graph (e.g. a PixiJS UI overlay), the docs recommend
-importing the raw `animate` from `@drincs/pixi-vn/motion` instead — it skips the save-state
-bookkeeping and is cheaper.
+See [animations.md](animations.md) for the animation API and sequence syntax.
