@@ -12,7 +12,6 @@ export type { TextureSourceLike, Ticker as TickerValue } from "@drincs/pixi-vn/p
 export { default as VideoSprite } from "./components/VideoSprite";
 export type { VideoSpriteEventType } from "./components/VideoSprite";
 
-export type { AnimationOptions as MotionAnimationOptions } from "motion";
 export { default as ImageContainer } from "../canvas/components/ImageContainer";
 export { default as CanvasManagerStatic } from "./CanvasManagerStatic";
 export { default as CanvasBaseItem } from "./classes/CanvasBaseItem";
