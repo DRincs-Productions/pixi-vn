@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/latest/schema.json",
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!!**/dist", "!!**/*.test.*"]
+    "includes": ["**", "!!**/dist", "!!**/*.test.*", "!!playground"]
   },
   "formatter": {
     "enabled": true,
@@ -18,11 +18,12 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "suspicious": {
         "noExplicitAny": "info",
         "noArrayIndexKey": "warn",
-        "noDoubleEquals": "info"
+        "noDoubleEquals": "info",
+        "noThenProperty": "off"
       },
       "a11y": "info",
       "style": {

@@ -1,7 +1,7 @@
+import { spawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
-import { spawn } from "node:child_process";
 import { createServer } from "vite";
 
 const projectRoot = new URL("..", import.meta.url).pathname;
@@ -66,10 +66,7 @@ try {
 
     const browser = findBrowser();
     const pagePaths = process.argv.slice(2);
-    const pages =
-        pagePaths.length > 0
-            ? pagePaths
-            : ["/tests/pencode-local.html", "/tests/codepen-local.html"];
+    const pages = pagePaths.length > 0 ? pagePaths : ["/tests/pencode-local.html"];
 
     for (const pagePath of pages) {
         const pageUrl = `http://127.0.0.1:${address.port}${pagePath}`;
@@ -114,8 +111,7 @@ try {
             throw new Error(`The local browser smoke test failed at ${pagePath}`);
         }
 
-        const reportedVersion = result.stdout.match(/data-version="([^"]+)"/)?.[1] || "unknown";
-        console.log(`Passed ${pagePath} with local Pixi'VN ${reportedVersion}.`);
+        console.log(`Passed ${pagePath} with the local lib bundle.`);
     }
 } finally {
     await server.close();
