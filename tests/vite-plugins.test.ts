@@ -98,6 +98,47 @@ describe.each([
     { label: "characters", endpoint: PIXIVN_DEV_API_CHARACTERS, data: [{ id: "char1" }] },
     { label: "labels", endpoint: PIXIVN_DEV_API_LABELS, data: ["label1", "label2"] },
     { label: "manifest", endpoint: PIXIVN_DEV_API_ASSETS_MANIFEST, data: { bundles: [] } },
+])("read-only $label endpoint ($endpoint)", ({ endpoint, data }) => {
+    let handler: MiddlewareHandler;
+
+    beforeEach(() => {
+        const plugin = vitePluginPixivn();
+        const server = createServer();
+        plugin.configureServer(server);
+        handler = server.getHandler(endpoint);
+    });
+
+    test("sets Content-Type to application/json on GET", () => {
+        const req = createGetReq();
+        const res = createRes();
+        handler(req, res);
+        expect(res.headers["Content-Type"]).toBe("application/json");
+    });
+
+    test("GET returns 404 with error body when not initialized", () => {
+        const req = createGetReq();
+        const res = createRes();
+        handler(req, res);
+        expect(res.statusCode).toBe(404);
+        expect(JSON.parse(res.body)).toHaveProperty("error");
+    });
+
+    test("POST (removed in v1.10.0) returns 405 and does not change the state", async () => {
+        const req = createPostReq(JSON.stringify(data));
+        const res = createRes();
+        handler(req, res);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(res.statusCode).toBe(405);
+        expect(res.headers["Allow"]).toBe("GET");
+        expect(JSON.parse(res.body)).toHaveProperty("error");
+
+        const getRes = createRes();
+        handler(createGetReq(), getRes);
+        expect(getRes.statusCode).toBe(404);
+    });
+});
+
+describe.each([
     {
         label: "canvas options",
         endpoint: PIXIVN_DEV_API_CANVAS_OPTIONS,
@@ -411,7 +452,7 @@ describe("vitePluginPixivn – assetsManifest", () => {
         expect(content).toContain(`export const assetAliasIdsEnum = {} as const;`);
     });
 
-    test("GET /__pixi-vn/assets/manifest returns the configured manifest immediately, without a POST", async () => {
+    test("GET /__pixi-vn/assets/manifest returns the configured manifest immediately", async () => {
         const manifest = { bundles: [{ name: "main", assets: [] }] };
         const plugin: any = vitePluginPixivn({ assetsManifest: manifest as any });
         const server = createServer();
@@ -426,7 +467,7 @@ describe("vitePluginPixivn – assetsManifest", () => {
         expect(JSON.parse(res.body)).toEqual(manifest);
     });
 
-    test("a later POST still overrides the manifest seeded from the assetsManifest option", async () => {
+    test("a POST can no longer override the manifest seeded from the assetsManifest option", async () => {
         const initialManifest = { bundles: [{ name: "main", assets: [] }] };
         const postedManifest = { bundles: [{ name: "override", assets: [] }] };
         const plugin: any = vitePluginPixivn({ assetsManifest: initialManifest as any });
@@ -434,15 +475,17 @@ describe("vitePluginPixivn – assetsManifest", () => {
         plugin.configureServer(server);
         const handler = server.getHandler(PIXIVN_DEV_API_ASSETS_MANIFEST);
 
-        handler(createPostReq(JSON.stringify(postedManifest)), createRes());
+        const postRes = createRes();
+        handler(createPostReq(JSON.stringify(postedManifest)), postRes);
         await new Promise((res) => setTimeout(res, 0));
+        expect(postRes.statusCode).toBe(405);
 
         const getRes = createRes();
         handler(createGetReq(), getRes);
-        expect(JSON.parse(getRes.body)).toEqual(postedManifest);
+        expect(JSON.parse(getRes.body)).toEqual(initialManifest);
     });
 
-    test("GET /__pixi-vn/assets/manifest returns 404 when neither the option nor a POST provided one", () => {
+    test("GET /__pixi-vn/assets/manifest returns 404 when no manifest is configured", () => {
         const plugin: any = vitePluginPixivn();
         const server = createServer();
         plugin.configureServer(server);
@@ -480,7 +523,7 @@ describe("vitePluginPixivn – assetsManifest", () => {
         plugin.configureServer(server);
         const handler = server.getHandler(PIXIVN_DEV_API_ASSETS_MANIFEST);
 
-        // Before any manifest is registered: 404, same as the plain "no option, no POST" case.
+        // Before any manifest is registered: 404, same as the plain "no option" case.
         const beforeRes = createRes();
         handler(createGetReq(), beforeRes);
         expect(beforeRes.statusCode).toBe(404);
@@ -675,7 +718,7 @@ describe("vitePluginPixivn – assetsManifest", () => {
 describe("vitePluginPixivn – dev-server state sync (regression)", () => {
     // Regression coverage: `state.characters`/`state.labels` (backing `GET
     // /__pixi-vn/characters` and `GET /__pixi-vn/labels`) used to be written to only by the
-    // deprecated `POST` handler. SSR-loaded content populated `ssrCharacters`/`ssrLabels` (and
+    // `POST` handler (removed in v1.10.0). SSR-loaded content populated `ssrCharacters`/`ssrLabels` (and
     // the generated `typeFilePath`) just fine, but the dev-server state itself was never synced
     // from them — so `GET /__pixi-vn/labels` kept 404-ing with "Labels not initialized" even
     // though labels were demonstrably registered (visible in the generated `labelIds`).
@@ -717,7 +760,7 @@ describe("vitePluginPixivn – dev-server state sync (regression)", () => {
         return plugin;
     }
 
-    test("GET /__pixi-vn/characters reflects SSR-registered characters without any POST", async () => {
+    test("GET /__pixi-vn/characters reflects SSR-registered characters", async () => {
         const registeredCharacters = [{ id: "mc" }, { id: "james" }];
         const plugin: any = configure(vitePluginPixivn({ characters: "./characters.ts" }));
         const server = createFullServer(async (id: string) => {
@@ -739,7 +782,7 @@ describe("vitePluginPixivn – dev-server state sync (regression)", () => {
         expect(JSON.parse(res.body)).toEqual(registeredCharacters);
     });
 
-    test("GET /__pixi-vn/labels reflects SSR-registered labels without any POST", async () => {
+    test("GET /__pixi-vn/labels reflects SSR-registered labels", async () => {
         const plugin: any = configure(vitePluginPixivn({ labels: "./labels.ts" }));
         const server = createFullServer(async (id: string) => {
             if (id === "@drincs/pixi-vn/characters") {

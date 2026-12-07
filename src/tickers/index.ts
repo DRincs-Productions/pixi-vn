@@ -32,7 +32,6 @@ import type Ticker from "@tickers/interfaces/Ticker";
 import type TickerArgs from "@tickers/interfaces/TickerArgs";
 import type TickerInfo from "@tickers/interfaces/TickerInfo";
 import type TickersInterface from "@tickers/interfaces/TickersInterface";
-import type TickersSequence from "@tickers/interfaces/TickersSequence";
 import type { TickersStep } from "@tickers/interfaces/TickersSequence";
 import { TickersManagerStatic } from "@tickers/TickersManagerStatic";
 import { aliasToRemoveAfter } from "@tickers/types/AliasToRemoveAfterType";
@@ -87,35 +86,11 @@ function addTicker<TArgs extends TickerArgs>(
     return id;
 }
 
-function addSequence(alias: string, steps: Ticker<any>[], currentStepNumber = 0) {
-    if (steps.length === 0) {
-        logger.warn("The steps of the tickers is empty");
-        return;
-    }
-    if (!TickersManagerStatic._currentTickersSequence.has(alias)) {
-        TickersManagerStatic._currentTickersSequence.set(alias, new Map());
-    }
-    const step: TickersSequence = {
-        currentStepNumber: currentStepNumber,
-        steps: steps.map((step) => {
-            const tickerId = (step as Ticker<any>).alias;
-            return {
-                ticker: tickerId,
-                args: createExportableElement((step as Ticker<any>).args),
-                duration: step.duration,
-            };
-        }),
-    };
-    const key = TickersManagerStatic.generateTickerId(step);
-    TickersManagerStatic._currentTickersSequence.get(alias)?.set(key, step);
-    runTickersSequence(alias, key);
-    return key;
-}
-
 /**
- * Runs (or resumes) a single step of a ticker sequence. Exported (beyond the {@link tickers} public
- * surface) because `CanvasManager.restore()` reconstructs sequences from serialized save data at a
- * lower level than {@link addSequence} operates at.
+ * Runs (or resumes) a single step of a ticker sequence. Ticker sequences can no longer be created
+ * through the public API (`tickers.addSequence` was removed in v1.10.0), but saves can still contain
+ * them: exported (beyond the {@link tickers} public surface) because `CanvasManager.restore()`
+ * reconstructs them from the serialized `tickersSteps` save data.
  */
 export function runTickersSequence<TArgs extends TickerArgs>(alias: string, key: string) {
     const aliasMap = TickersManagerStatic._currentTickersSequence.get(alias);
@@ -153,13 +128,14 @@ export function runTickersSequence<TArgs extends TickerArgs>(alias: string, key:
             const tickerTimeoutInfo = TickersManagerStatic._currentTickersTimeouts.get(
                 timeout.toString(),
             );
+            // Removed before moving on, so the next step's timeout info is never the one deleted
+            TickersManagerStatic.removeTickerTimeoutInfo(timeout);
             if (tickerTimeoutInfo) {
                 tickerHistory.ticker.complete({ ignoreTickerSteps: true });
                 tickerTimeoutInfo.aliases.forEach((alias) => {
                     nextTickerStep(alias, key);
                 });
             }
-            TickersManagerStatic.removeTickerTimeoutInfo(timeout);
         }, ticker.duration * 1000);
         TickersManagerStatic.addTickerTimeoutInfo(alias, tickerName, timeout.toString(), false);
     }
@@ -328,8 +304,7 @@ function removeAll() {
 
 /**
  * Removes one or more tickers by id, with an extra `stopTicker` option beyond what
- * {@link tickers}.remove exposes - kept as its own named export for `CanvasManager`'s deprecated
- * `removeTicker(tickerId, options)` flat method, which historically supported it.
+ * {@link tickers}.remove exposes.
  */
 export function removeTicker(
     tickerId: string | string[],
@@ -577,7 +552,6 @@ export const tickers: TickersInterface = {
     },
     find: findTicker,
     add: addTicker,
-    addSequence,
     unlinkComponent,
     removeAll,
     remove: removeTicker,

@@ -43,12 +43,6 @@ export default class NarrationManager implements NarrationManagerInterface {
     get stepCounter() {
         return NarrationManagerStatic._stepCounter;
     }
-    get openedLabels() {
-        return NarrationManagerStatic.openedLabels;
-    }
-    get currentLabel(): LabelAbstract<any> | undefined {
-        return NarrationManagerStatic._currentLabel;
-    }
 
     /* Edit History Methods */
 
@@ -116,7 +110,7 @@ export default class NarrationManager implements NarrationManagerInterface {
             labelStepIndex: NarrationManagerStatic.currentLabelStepIndex,
             choiceIndexMade: choiceMade,
             inputValue: inputValue,
-            ...(this.isRequiredInput ? { isRequiredInput: true } : {}),
+            ...(this.input.isRequired ? { isRequiredInput: true } : {}),
             alreadyMadeChoices: this.getAlreadyMadeChoicesForSha(stepSha),
             isGlued: isGlued,
             openedLabels: openedLabels,
@@ -137,7 +131,7 @@ export default class NarrationManager implements NarrationManagerInterface {
      */
     private getAlreadyMadeChoicesForSha(stepSha: string): number[] | undefined {
         const currentLabelStepIndex = NarrationManagerStatic.currentLabelStepIndex;
-        const currentLabel = this.currentLabel;
+        const currentLabel = this.labels.current;
         if (currentLabelStepIndex === null || !currentLabel) {
             return undefined;
         }
@@ -150,26 +144,6 @@ export default class NarrationManager implements NarrationManagerInterface {
             )
             .map((c) => c.choiceIndex);
     }
-    closeCurrentLabel() {
-        if (!NarrationManagerStatic.currentLabelId) {
-            logger.warn("No label to close");
-            return;
-        }
-        if (!this.currentLabel) {
-            logger.error("currentLabel not found");
-            return;
-        }
-        const openedLabels = NarrationManagerStatic.openedLabels;
-        openedLabels.pop();
-        NarrationManagerStatic.openedLabels = openedLabels;
-        GameUnifier.onLabelClosing(this.openedLabels.length);
-    }
-    closeAllLabels() {
-        while (NarrationManagerStatic.openedLabels.length > 0) {
-            this.closeCurrentLabel();
-            GameUnifier.onLabelClosing(this.openedLabels.length);
-        }
-    }
     public readonly labels: NarrationLabelsInterface = {
         get opened() {
             return NarrationManagerStatic.openedLabels;
@@ -177,15 +151,30 @@ export default class NarrationManager implements NarrationManagerInterface {
         get current(): LabelAbstract<any> | undefined {
             return NarrationManagerStatic._currentLabel;
         },
-        closeCurrent: () => this.closeCurrentLabel(),
-        closeAll: () => this.closeAllLabels(),
+        closeCurrent: () => {
+            if (!NarrationManagerStatic.currentLabelId) {
+                logger.warn("No label to close");
+                return;
+            }
+            if (!NarrationManagerStatic._currentLabel) {
+                logger.error("currentLabel not found");
+                return;
+            }
+            const openedLabels = NarrationManagerStatic.openedLabels;
+            openedLabels.pop();
+            NarrationManagerStatic.openedLabels = openedLabels;
+            GameUnifier.onLabelClosing(NarrationManagerStatic.openedLabels.length);
+        },
+        closeAll: () => {
+            while (NarrationManagerStatic.openedLabels.length > 0) {
+                this.labels.closeCurrent();
+                GameUnifier.onLabelClosing(NarrationManagerStatic.openedLabels.length);
+            }
+        },
     };
-    public isLabelAlreadyCompleted(label: LabelIdType | LabelAbstract<any>): boolean {
-        return NarrationManagerStatic.isLabelCompleted(typeof label === "string" ? label : label.id);
-    }
     private get alreadyCurrentStepMadeChoicesObj(): ChoicesMadeType[] | undefined {
         const currentLabelStepIndex = NarrationManagerStatic.currentLabelStepIndex;
-        const currentLabel = this.currentLabel;
+        const currentLabel = this.labels.current;
         if (currentLabelStepIndex === null || !currentLabel) {
             return undefined;
         }
@@ -202,48 +191,38 @@ export default class NarrationManager implements NarrationManagerInterface {
             );
         });
     }
-    get alreadyCurrentStepMadeChoices(): number[] | undefined {
-        return this.alreadyCurrentStepMadeChoicesObj?.map((choice) => choice.choiceIndex);
-    }
-    get isCurrentStepAlreadyOpened(): boolean {
-        const currentLabel = NarrationManagerStatic.currentLabelId;
-        if (currentLabel) {
-            const lastStep = NarrationManagerStatic.allOpenedLabels[currentLabel]?.openCount || 0;
-            if (
-                NarrationManagerStatic.currentLabelStepIndex &&
-                lastStep >= NarrationManagerStatic.currentLabelStepIndex
-            ) {
-                return true;
-            }
-        }
-        return false;
-    }
-    public getTimesLabelOpened(label: LabelIdType): number {
-        return NarrationManagerStatic.allOpenedLabels[label]?.openCount || 0;
-    }
-    public getTimesChoiceMade(index: number): number {
-        return (
-            this.alreadyCurrentStepMadeChoicesObj?.find((choice) => choice.choiceIndex === index)
-                ?.madeTimes || 0
-        );
-    }
     public readonly queries: NarrationQueriesInterface = (() => {
         const self = this;
         return {
             isLabelAlreadyCompleted: (label: LabelIdType | LabelAbstract<any>) =>
-                self.isLabelAlreadyCompleted(label),
+                NarrationManagerStatic.isLabelCompleted(typeof label === "string" ? label : label.id),
             get isCurrentLabelAlreadyCompleted() {
                 const current = NarrationManagerStatic.currentLabelId;
-                return current ? self.isLabelAlreadyCompleted(current) : false;
+                return current ? NarrationManagerStatic.isLabelCompleted(current) : false;
             },
             get alreadyCurrentStepMadeChoices() {
-                return self.alreadyCurrentStepMadeChoices;
+                return self.alreadyCurrentStepMadeChoicesObj?.map((choice) => choice.choiceIndex);
             },
             get isCurrentStepAlreadyOpened() {
-                return self.isCurrentStepAlreadyOpened;
+                const currentLabel = NarrationManagerStatic.currentLabelId;
+                if (currentLabel) {
+                    const lastStep =
+                        NarrationManagerStatic.allOpenedLabels[currentLabel]?.openCount || 0;
+                    if (
+                        NarrationManagerStatic.currentLabelStepIndex &&
+                        lastStep >= NarrationManagerStatic.currentLabelStepIndex
+                    ) {
+                        return true;
+                    }
+                }
+                return false;
             },
-            timesLabelOpened: (label: LabelIdType) => self.getTimesLabelOpened(label),
-            timesChoiceMade: (index: number) => self.getTimesChoiceMade(index),
+            timesLabelOpened: (label: LabelIdType) =>
+                NarrationManagerStatic.allOpenedLabels[label]?.openCount || 0,
+            timesChoiceMade: (index: number) =>
+                self.alreadyCurrentStepMadeChoicesObj?.find(
+                    (choice) => choice.choiceIndex === index,
+                )?.madeTimes || 0,
         };
     })();
     addCurrentStepToHistory(): Promise<void> {
@@ -265,7 +244,7 @@ export default class NarrationManager implements NarrationManagerInterface {
             showWarn && logger.warn("The player must make a choice");
             return false;
         }
-        if (this.isRequiredInput) {
+        if (this.input.isRequired) {
             showWarn && logger.warn("The player must enter a value");
             return false;
         }
@@ -275,7 +254,7 @@ export default class NarrationManager implements NarrationManagerInterface {
         if (GameUnifier.runningStepsCount !== 0) {
             return false;
         }
-        if (this.openedLabels.length === 0) {
+        if (this.labels.opened.length === 0) {
             return false;
         }
         return this.getCanContinue();
@@ -346,7 +325,7 @@ export default class NarrationManager implements NarrationManagerInterface {
         if (GameUnifier.runningStepsCount === 0 && GameUnifier.continueRequestsCount !== 0) {
             return await GameUnifier.processNavigationRequests(props);
         }
-        if (this.openedLabels.length === 0) {
+        if (this.labels.opened.length === 0) {
             if (GameUnifier.onEnd) {
                 return await GameUnifier.onEnd(props, { labelId: "end" });
             } else {
@@ -421,7 +400,7 @@ export default class NarrationManager implements NarrationManagerInterface {
                     const choiceMenuOptions = this.choicesValue;
                     if (choiceMenuOptions?.length === 1 && choiceMenuOptions[0].autoSelect) {
                         const choice = choiceMenuOptions[0];
-                        result = await this.selectChoice(choice, props);
+                        result = await this.selectChoiceItem(choice, props);
                     }
                 } catch (e) {
                     logger.error("Error auto-selecting choice", e);
@@ -470,9 +449,9 @@ export default class NarrationManager implements NarrationManagerInterface {
                 }
 
                 try {
-                    this.currentLabel &&
+                    this.labels.current &&
                         (await this.onStepEnd(
-                            this.currentLabel,
+                            this.labels.current,
                             NarrationManagerStatic.currentLabelStepIndex || 0,
                         ));
                 } catch (e) {
@@ -483,7 +462,7 @@ export default class NarrationManager implements NarrationManagerInterface {
                     await this.onStepError(err, props);
                 }
                 return result;
-            } else if (this.openedLabels.length >= 1) {
+            } else if (this.labels.opened.length >= 1) {
                 // Route through closeLabel() even when there's no parent to return to (the
                 // outermost label running out of steps, about to end the game) - otherwise a
                 // registered onLabelClosing hook never gets a chance to defer this close, and
@@ -491,7 +470,7 @@ export default class NarrationManager implements NarrationManagerInterface {
                 // the app can let the player see it.
                 return await this.closeLabel(currentLabel.id, props, options);
             }
-        } else if (this.openedLabels.length === 0) {
+        } else if (this.labels.opened.length === 0) {
             return;
         } else {
             logger.error("currentLabelId not found");
@@ -521,7 +500,7 @@ export default class NarrationManager implements NarrationManagerInterface {
         // Recorded as soon as the label runs out of steps, even if onLabelClosing defers the close.
         NarrationManagerStatic.markLabelCompleted(labelId);
         const defaultClose = async (): Promise<StepLabelResultType> => {
-            this.closeCurrentLabel();
+            this.labels.closeCurrent();
             return await this.continue(props, options);
         };
         if (NarrationManagerStatic.onLabelClosing) {
@@ -556,8 +535,8 @@ export default class NarrationManager implements NarrationManagerInterface {
     ): Promise<StepLabelResultType> {
         const defaultStart = async (): Promise<StepLabelResultType> => {
             const { choiceMade, closeCurrentLabel, type } = options;
-            if (closeCurrentLabel && this.openedLabels.length > 0) {
-                this.closeCurrentLabel();
+            if (closeCurrentLabel && this.labels.opened.length > 0) {
+                this.labels.closeCurrent();
             }
             GameUnifier.runningStepsCount++;
             let result: StepLabelResultType;
@@ -648,13 +627,13 @@ export default class NarrationManager implements NarrationManagerInterface {
         });
     }
     /**
-     * Select a choice from the choice menu and close the choice menu.
+     * Select a choice from the choice menu and close the choice menu. Exposed as `choices.select`.
      * @param item The choice item selected by the player.
      * @param props The props to pass to the label.
      * @returns StepLabelResultType or undefined.
      * @throws {PixiError} when the choice type is not `"call"`, `"jump"`, or `"close"`.
      */
-    public async selectChoice<T extends {}>(
+    private async selectChoiceItem<T extends {}>(
         item: StoredIndexedChoiceInterface,
         props: StepLabelPropsType<T>,
     ): Promise<StepLabelResultType> {
@@ -712,7 +691,7 @@ export default class NarrationManager implements NarrationManagerInterface {
             choiceMade = choice.choiceIndex;
         }
         if (choice.closeCurrentLabel) {
-            this.closeCurrentLabel();
+            this.labels.closeCurrent();
         }
         return await this.continue(props, { choiceMade });
     }
@@ -835,7 +814,7 @@ export default class NarrationManager implements NarrationManagerInterface {
                     choiceIndex: index,
                 };
             });
-            const alreadyChoices = this.alreadyCurrentStepMadeChoices;
+            const alreadyChoices = this.queries.alreadyCurrentStepMadeChoices;
             options = options.filter((option, index) => {
                 if (option.oneTime) {
                     if (alreadyChoices?.includes(index)) {
@@ -891,7 +870,7 @@ export default class NarrationManager implements NarrationManagerInterface {
             select: <T extends {}>(
                 item: StoredIndexedChoiceInterface,
                 props: StepLabelPropsType<T>,
-            ) => self.selectChoice(item, props),
+            ) => self.selectChoiceItem(item, props),
         };
         // list has a read type (StoredIndexedChoiceInterface[]) narrower than its write type
         // (StoredChoiceInterface[]); TS can't infer that asymmetry from an object literal getter/setter pair.
@@ -921,90 +900,73 @@ export default class NarrationManager implements NarrationManagerInterface {
             value,
         );
     }
-    public get inputValue(): StorageElementType {
-        return GameUnifier.getVariable(
-            NARRATION_STORAGE_KEY,
-            SYSTEM_RESERVED_STORAGE_KEYS.CURRENT_INPUT_VALUE_MEMORY_KEY,
-        );
-    }
-    public set inputValue(value: StorageElementType) {
-        this.removeInputRequest();
-        GameUnifier.setVariable(
-            NARRATION_STORAGE_KEY,
-            SYSTEM_RESERVED_STORAGE_KEYS.CURRENT_INPUT_VALUE_MEMORY_KEY,
-            value,
-        );
-        GameUnifier.setVariable(
-            NARRATION_STORAGE_KEY,
-            SYSTEM_RESERVED_STORAGE_KEYS.LAST_INPUT_ADDED_IN_STEP_MEMORY_KEY,
-            this.stepCounter,
-        );
-    }
-    public get isRequiredInput(): boolean {
-        return (
-            GameUnifier.getVariable<InputInfo>(
+    public readonly input: NarrationInputInterface = (() => {
+        const self = this;
+        const removeRequest = () => {
+            GameUnifier.removeVariable(
                 NARRATION_STORAGE_KEY,
                 SYSTEM_RESERVED_STORAGE_KEYS.CURRENT_INPUT_INFO_MEMORY_KEY,
-            )?.isRequired || false
-        );
-    }
-    public get inputType(): string | undefined {
-        return GameUnifier.getVariable<InputInfo>(
-            NARRATION_STORAGE_KEY,
-            SYSTEM_RESERVED_STORAGE_KEYS.CURRENT_INPUT_INFO_MEMORY_KEY,
-        )?.type;
-    }
-    public requestInput(
-        info: Omit<InputInfo, "isRequired"> = {},
-        defaultValue?: StorageElementType,
-    ) {
-        (info as InputInfo).isRequired = true;
-        GameUnifier.setVariable(
-            NARRATION_STORAGE_KEY,
-            SYSTEM_RESERVED_STORAGE_KEYS.CURRENT_INPUT_INFO_MEMORY_KEY,
-            info,
-        );
-        if (defaultValue !== undefined) {
-            GameUnifier.setVariable(
-                NARRATION_STORAGE_KEY,
-                SYSTEM_RESERVED_STORAGE_KEYS.CURRENT_INPUT_VALUE_MEMORY_KEY,
-                defaultValue,
             );
-        } else {
             GameUnifier.removeVariable(
                 NARRATION_STORAGE_KEY,
                 SYSTEM_RESERVED_STORAGE_KEYS.CURRENT_INPUT_VALUE_MEMORY_KEY,
             );
-        }
-    }
-    public removeInputRequest() {
-        GameUnifier.removeVariable(
-            NARRATION_STORAGE_KEY,
-            SYSTEM_RESERVED_STORAGE_KEYS.CURRENT_INPUT_INFO_MEMORY_KEY,
-        );
-        GameUnifier.removeVariable(
-            NARRATION_STORAGE_KEY,
-            SYSTEM_RESERVED_STORAGE_KEYS.CURRENT_INPUT_VALUE_MEMORY_KEY,
-        );
-    }
-    public readonly input: NarrationInputInterface = (() => {
-        const self = this;
+        };
+        const getInputInfo = () =>
+            GameUnifier.getVariable<InputInfo>(
+                NARRATION_STORAGE_KEY,
+                SYSTEM_RESERVED_STORAGE_KEYS.CURRENT_INPUT_INFO_MEMORY_KEY,
+            );
         return {
-            get value() {
-                return self.inputValue;
+            get value(): StorageElementType {
+                return GameUnifier.getVariable(
+                    NARRATION_STORAGE_KEY,
+                    SYSTEM_RESERVED_STORAGE_KEYS.CURRENT_INPUT_VALUE_MEMORY_KEY,
+                );
             },
             set value(value: StorageElementType) {
-                self.inputValue = value;
+                removeRequest();
+                GameUnifier.setVariable(
+                    NARRATION_STORAGE_KEY,
+                    SYSTEM_RESERVED_STORAGE_KEYS.CURRENT_INPUT_VALUE_MEMORY_KEY,
+                    value,
+                );
+                GameUnifier.setVariable(
+                    NARRATION_STORAGE_KEY,
+                    SYSTEM_RESERVED_STORAGE_KEYS.LAST_INPUT_ADDED_IN_STEP_MEMORY_KEY,
+                    self.stepCounter,
+                );
             },
             get isRequired() {
-                return self.isRequiredInput;
+                return getInputInfo()?.isRequired || false;
             },
             get type() {
-                return self.inputType;
+                return getInputInfo()?.type;
             },
-            request: (info?: Omit<InputInfo, "isRequired">, defaultValue?: StorageElementType) =>
-                self.requestInput(info, defaultValue),
-            removeRequest: () => self.removeInputRequest(),
+            request: (
+                info: Omit<InputInfo, "isRequired"> = {},
+                defaultValue?: StorageElementType,
+            ) => {
+                (info as InputInfo).isRequired = true;
+                GameUnifier.setVariable(
+                    NARRATION_STORAGE_KEY,
+                    SYSTEM_RESERVED_STORAGE_KEYS.CURRENT_INPUT_INFO_MEMORY_KEY,
+                    info,
+                );
+                if (defaultValue !== undefined) {
+                    GameUnifier.setVariable(
+                        NARRATION_STORAGE_KEY,
+                        SYSTEM_RESERVED_STORAGE_KEYS.CURRENT_INPUT_VALUE_MEMORY_KEY,
+                        defaultValue,
+                    );
+                } else {
+                    GameUnifier.removeVariable(
+                        NARRATION_STORAGE_KEY,
+                        SYSTEM_RESERVED_STORAGE_KEYS.CURRENT_INPUT_VALUE_MEMORY_KEY,
+                    );
+                }
+            },
+            removeRequest,
         };
     })();
 
@@ -1023,7 +985,7 @@ export default class NarrationManager implements NarrationManagerInterface {
     }
 
     private async onLoadingLabel(currentLabelStepIndex: number) {
-        const promise = this.openedLabels.map(async (labelInfo) => {
+        const promise = this.labels.opened.map(async (labelInfo) => {
             const res: (void | Promise<void>)[] = [];
             const label = RegisteredLabels.get(labelInfo.label);
             if (label) {

@@ -16,7 +16,8 @@ export default interface TickersInterface {
      */
     readonly currentTickers: Map<string, TickerInfo<any>>;
     /**
-     * The steps of the tickers
+     * The ticker sequences that are running, by canvas element alias. Sequences can't be created
+     * through the public API anymore; this map only holds the ones restored from a save.
      */
     readonly currentTickersSteps: Map<string, Map<string, TickersSequence>>;
     /**
@@ -41,26 +42,6 @@ export default interface TickersInterface {
     add<TArgs extends TickerArgs>(
         canvasElementAlias: string | string[],
         ticker: Ticker<TArgs>,
-    ): string | undefined;
-    /**
-     * Run a sequence of tickers.
-     * @param alias The alias of canvas element that will use the tickers.
-     * @param steps The steps of the tickers.
-     * @param currentStepNumber The current step number. It is used to continue the sequence of tickers.
-     * @returns The id of tickers.
-     * @example
-     * ```ts
-     * tickers.addSequence("alien", [
-     *     new RotateTicker({ speed: 0.1, clockwise: true }, 2), // runs for 2 seconds
-     *     new RotateTicker({ speed: 0.2, clockwise: false }, 2),
-     * ])
-     * ```
-     * @deprecated
-     */
-    addSequence(
-        alias: string,
-        steps: Ticker<any>[],
-        currentStepNumber?: number,
     ): string | undefined;
     /**
      * Remove a connection between a canvas element and a ticker.

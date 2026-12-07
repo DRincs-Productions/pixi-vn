@@ -29,31 +29,12 @@ export default class SoundManager implements SoundManagerInterface {
         Tone.getDestination().volume.value = linearToDecibels(volume);
     }
 
-    get speedAll(): number {
-        return this._speedAll;
-    }
-    set speedAll(speed: number) {
-        this._speedAll = speed;
-        for (const mediaInstance of SoundRegistry.mediaInstances.values()) {
-            mediaInstance.speed = speed;
-        }
-    }
-    private _speedAll = 1;
-
     _defaultChannelAlias = GENERAL_CHANNEL;
     get defaultChannelAlias(): string {
         return this._defaultChannelAlias;
     }
     set defaultChannelAlias(alias: string) {
         this._defaultChannelAlias = alias;
-    }
-
-    /** @deprecated Register sound assets directly via `PIXI.Assets` instead. */
-    add(alias: string, sourceOptions: string): void {
-        if (!SoundRegistry.bufferRegistry.has(alias)) {
-            const buffer = new Tone.ToneAudioBuffer(sourceOptions);
-            SoundRegistry.bufferRegistry.set(alias, buffer);
-        }
     }
 
     pauseAll(): this {
@@ -185,28 +166,6 @@ export default class SoundManager implements SoundManagerInterface {
         },
     };
 
-    /**
-     * @deprecated Use {@link unsaved}.pauseAll instead.
-     */
-    pauseUnsavedAll(channel?: string): this {
-        this.pauseUnsavedAllInternal(channel);
-        return this;
-    }
-    /**
-     * @deprecated Use {@link unsaved}.resumeAll instead.
-     */
-    resumeUnsavedAll(channel?: string): this {
-        this.resumeUnsavedAllInternal(channel);
-        return this;
-    }
-    /**
-     * @deprecated Use {@link unsaved}.stopTransientAll instead.
-     */
-    stopTransientAll(): this {
-        this.stopTransientAllInternal();
-        return this;
-    }
-
     async play(alias: string, options?: SoundPlayOptionsWithChannel): Promise<MediaInterface>;
     async play(
         mediaAlias: string,
@@ -233,16 +192,6 @@ export default class SoundManager implements SoundManagerInterface {
         }
         const { channel = this.defaultChannelAlias, ...options } = paramOptions ?? {};
         return await this.findChannelInternal(channel).play(mediaAlias, soundAlias, options);
-    }
-
-    /**
-     * @deprecated Use {@link unsaved}.playTransient instead.
-     */
-    async playTransient(
-        alias: string,
-        options?: Partial<Tone.PlayerOptions> & { channel?: string },
-    ): Promise<Tone.Player> {
-        return this.playTransientInternal(alias, options);
     }
 
     find(alias: string): MediaInterface | undefined {
@@ -361,23 +310,6 @@ export default class SoundManager implements SoundManagerInterface {
             return Array.from(SoundRegistry.channels.values());
         },
     };
-
-    /**
-     * @deprecated Use {@link channels}.add instead.
-     */
-    addChannel(
-        alias: string | string[],
-        options: ChannelOptions = {},
-    ): AudioChannelInterface | undefined {
-        return this.channels.add(alias, options);
-    }
-
-    /**
-     * @deprecated Use {@link channels}.find instead.
-     */
-    findChannel(alias: string): AudioChannelInterface {
-        return this.channels.find(alias);
-    }
 
     public export(): SoundGameState {
         const mediaInstances: {

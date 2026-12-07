@@ -32,14 +32,6 @@ export default interface SoundOptions
      * ```
      */
     filters?: ToneAudioNode[];
-    /**
-     * @deprecated Use {@link playbackRate} instead.
-     */
-    speed?: number;
-    /**
-     * @deprecated Use {@link mute} instead.
-     */
-    muted?: boolean;
 }
 
 export interface SoundPlayOptions extends SoundOptions {
@@ -64,7 +56,12 @@ export interface SoundPlayOptionsWithChannel extends SoundPlayOptions {
     channel?: string;
 }
 
-export interface ChannelOptions extends Pick<SoundPlayOptions, "filters" | "muted" | "volume"> {
+export interface ChannelOptions extends Pick<SoundPlayOptions, "filters" | "volume"> {
+    /**
+     * Whether the channel starts muted.
+     * @default false
+     */
+    muted?: boolean;
     /**
      * Whether this channel is a background channel.
      * Background channels are special: media playing on them is not stopped

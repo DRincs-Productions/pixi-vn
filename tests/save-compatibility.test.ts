@@ -75,7 +75,7 @@ test("a step added before the current one: the current step is relocated", async
 
     await loadAfterUpdate(save, () => newLabel("sc_a", [a0, inserted, a1, a2, a3]));
 
-    expect(narration.openedLabels).toMatchObject([{ label: "sc_a", currentStepIndex: 3 }]);
+    expect(narration.labels.opened).toMatchObject([{ label: "sc_a", currentStepIndex: 3 }]);
     expect(narration.dialogue?.text).toBe("a2");
     await narration.continue({});
     expect(narration.dialogue?.text).toBe("a3");
@@ -87,7 +87,7 @@ test("a step removed before the current one: the current step is relocated", asy
 
     await loadAfterUpdate(save, () => newLabel("sc_a", [a1, a2, a3]));
 
-    expect(narration.openedLabels).toMatchObject([{ label: "sc_a", currentStepIndex: 1 }]);
+    expect(narration.labels.opened).toMatchObject([{ label: "sc_a", currentStepIndex: 1 }]);
     await narration.continue({});
     expect(narration.dialogue?.text).toBe("a3");
 });
@@ -100,7 +100,7 @@ test("going back after a relocation still lands on the right steps", async () =>
     await stepHistory.back({});
 
     expect(narration.dialogue?.text).toBe("a1");
-    expect(narration.openedLabels).toMatchObject([{ label: "sc_a", currentStepIndex: 2 }]);
+    expect(narration.labels.opened).toMatchObject([{ label: "sc_a", currentStepIndex: 2 }]);
     await narration.continue({});
     expect(narration.dialogue?.text).toBe("a2");
 });
@@ -115,7 +115,7 @@ test("the current step was changed: the game goes back, internally, to the previ
     // the whole game state is the one of a1, not only the narration pointer
     expect(narration.dialogue?.text).toBe("a1");
     expect(storage.get("a2_ran")).toBeUndefined();
-    expect(narration.openedLabels).toMatchObject([{ label: "sc_a", currentStepIndex: 1 }]);
+    expect(narration.labels.opened).toMatchObject([{ label: "sc_a", currentStepIndex: 1 }]);
     expect(narration.stepCounter).toBe(2);
     expect(Array.from(stepHistory.keys())).toEqual([0, 1]);
     expect(stepHistory.narrativeHistory.map((item) => item.dialogue?.text)).toEqual(["a0", "a1"]);
@@ -131,7 +131,7 @@ test("the current (last) step was removed: the game goes back to the previous st
     await loadAfterUpdate(save, () => newLabel("sc_a", [a0, a1, a2]));
 
     expect(narration.dialogue?.text).toBe("a2");
-    expect(narration.openedLabels).toMatchObject([{ label: "sc_a", currentStepIndex: 2 }]);
+    expect(narration.labels.opened).toMatchObject([{ label: "sc_a", currentStepIndex: 2 }]);
 });
 
 test("the current step was changed and the history can't go back: the new step runs next", async () => {
@@ -144,7 +144,7 @@ test("the current step was changed and the history can't go back: the new step r
 
     await loadAfterUpdate(save, () => newLabel("sc_a", [a0, a1, a2Changed, a3]));
 
-    expect(narration.openedLabels).toMatchObject([{ label: "sc_a", currentStepIndex: 1 }]);
+    expect(narration.labels.opened).toMatchObject([{ label: "sc_a", currentStepIndex: 1 }]);
     await narration.continue({});
     expect(narration.dialogue?.text).toBe("a2 (changed)");
 });
@@ -173,7 +173,7 @@ test("a called label was deleted: the game goes back to the parent's last valid 
     await loadAfterUpdate(save, () => newLabel("sc_parent", [p0, p2]));
 
     expect(narration.dialogue?.text).toBe("p0");
-    expect(narration.openedLabels).toMatchObject([{ label: "sc_parent", currentStepIndex: 0 }]);
+    expect(narration.labels.opened).toMatchObject([{ label: "sc_parent", currentStepIndex: 0 }]);
     await narration.continue({});
     expect(narration.dialogue?.text).toBe("p2");
 });
@@ -189,7 +189,7 @@ test("a called label was deleted and the history can't go back: it is closed", a
 
     await loadAfterUpdate(save, () => newLabel("sc_parent", [p0, p1, p2]));
 
-    expect(narration.openedLabels).toMatchObject([{ label: "sc_parent", currentStepIndex: 1 }]);
+    expect(narration.labels.opened).toMatchObject([{ label: "sc_parent", currentStepIndex: 1 }]);
     await narration.continue({});
     expect(narration.dialogue?.text).toBe("p2");
 });
@@ -206,7 +206,7 @@ test("nothing valid is left: the error handlers receive an obsolete_save PixiErr
         const error = handler.mock.calls[0][0];
         expect(error).toBeInstanceOf(PixiError);
         expect(error.code).toBe("obsolete_save");
-        expect(narration.openedLabels).toEqual([]);
+        expect(narration.labels.opened).toEqual([]);
     } finally {
         remove();
     }
@@ -228,7 +228,7 @@ test("a save made before step sha1s were recorded is restored as-is", async () =
 
     await loadAfterUpdate(save, () => newLabel("sc_a", [a0, a1, a2Changed, a3]));
 
-    expect(narration.openedLabels).toEqual([{ label: "sc_a", currentStepIndex: 2 }]);
+    expect(narration.labels.opened).toEqual([{ label: "sc_a", currentStepIndex: 2 }]);
     expect(narration.dialogue?.text).toBe("a2");
 });
 
@@ -259,7 +259,7 @@ test("paragraph mode: the game goes back to the start of the last valid paragrap
     });
 
     expect(narration.dialogue?.text).toBe("b0");
-    expect(narration.openedLabels).toMatchObject([
+    expect(narration.labels.opened).toMatchObject([
         { label: "sc_root", currentStepIndex: 1 },
         { label: "sc_b", currentStepIndex: 0 },
     ]);

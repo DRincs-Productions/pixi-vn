@@ -5,7 +5,6 @@ import type MediaInterface from "@sound/interfaces/MediaInterface";
 import type { ChannelOptions, SoundPlayOptions } from "@sound/interfaces/SoundOptions";
 import SoundRegistry from "@sound/SoundRegistry";
 import { decibelsToLinear, linearToDecibels, soundLoad } from "@sound/utils/sound-utility";
-import { logger } from "@utils/log-utility";
 import { Channel, type Param, type ToneAudioNode } from "tone";
 
 export default class AudioChannel implements AudioChannelInterface {
@@ -131,24 +130,10 @@ export default class AudioChannel implements AudioChannelInterface {
             delay,
             elapsed,
             filters = [],
-            muted,
             autostart = true,
-            speed,
             volume,
             ...restOptions
         } = options;
-        if (muted !== undefined) {
-            logger.warn(
-                `MediaInstance "${alias}" is being created with muted=${muted}. This will override the channel's muted state (${this.muted}).`,
-            );
-            restOptions.mute = muted;
-        }
-        if (speed !== undefined) {
-            logger.warn(
-                `MediaInstance "${alias}" is being created with speed=${speed}. This will override the default playback speed of 1.`,
-            );
-            restOptions.playbackRate = speed;
-        }
         const player = new MediaInstance(
             alias,
             this.alias,

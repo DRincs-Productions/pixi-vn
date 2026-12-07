@@ -108,14 +108,14 @@ function makeFakeMediaInstance(opts: {
     paused?: boolean;
     loop?: boolean;
     volume?: number;
-    muted?: boolean;
-    speed?: number;
+    mute?: boolean;
+    playbackRate?: number;
 } = {}): FakeMediaInstance {
     let _paused = opts.paused ?? false;
     let _loop = opts.loop ?? false;
     let _volume = opts.volume ?? 1;
-    let _muted = opts.muted ?? false;
-    let _speed = opts.speed ?? 1;
+    let _muted = opts.mute ?? false;
+    let _speed = opts.playbackRate ?? 1;
     const listeners: Record<string, Array<() => void>> = {};
     const fake: any = {
         id: ++_idCounter,
@@ -130,14 +130,8 @@ function makeFakeMediaInstance(opts: {
         set loop(v: boolean) { _loop = v; },
         get volume() { return _volume; },
         set volume(v: number) { _volume = v; },
-        get muted() { return _muted; },
-        set muted(v: boolean) { _muted = v; },
-        /** Tone.js name for muted */
         get mute() { return _muted; },
         set mute(v: boolean) { _muted = v; },
-        get speed() { return _speed; },
-        set speed(v: number) { _speed = v; },
-        /** Tone.js name for speed */
         get playbackRate() { return _speed; },
         set playbackRate(v: number) { _speed = v; },
         get memory() {
@@ -202,7 +196,7 @@ function stubChannelPlay() {
                     channelAlias: this.alias,
                     soundAlias,
                     volume: options?.volume ?? 1,
-                    muted: (options as any)?.muted ?? false,
+                    mute: options?.mute ?? false,
                     loop: options?.loop ?? false,
                 });
                 SoundRegistry.mediaInstances.set(mediaAlias, inst);
@@ -290,7 +284,7 @@ describe("sound export format", () => {
     });
 
     test("export() includes the channelAlias for each media instance", () => {
-        sound.addChannel("bgm");
+        sound.channels.add("bgm");
         SoundRegistry.mediaInstances.set("bgm-track", makeFakeMediaInstance({ channelAlias: "bgm", soundAlias: "music", stepCounter: 1, loop: true }));
 
         const exported = sound.export();
@@ -306,31 +300,31 @@ describe("sound channels", () => {
     beforeEach(() => clearSound());
 
     test("addChannel creates a channel with the given alias", () => {
-        const channel = sound.addChannel("music");
+        const channel = sound.channels.add("music");
         expect(channel).toBeDefined();
         expect(channel!.alias).toBe("music");
     });
 
     test("addChannel with array creates multiple independent channels", () => {
-        sound.addChannel(["bgm", "sfx"]);
-        expect(sound.findChannel("bgm").alias).toBe("bgm");
-        expect(sound.findChannel("sfx").alias).toBe("sfx");
+        sound.channels.add(["bgm", "sfx"]);
+        expect(sound.channels.find("bgm").alias).toBe("bgm");
+        expect(sound.channels.find("sfx").alias).toBe("sfx");
     });
 
     test("findChannel returns the same existing channel instance", () => {
-        sound.addChannel("music");
-        expect(sound.findChannel("music")).toBe(sound.findChannel("music"));
+        sound.channels.add("music");
+        expect(sound.channels.find("music")).toBe(sound.channels.find("music"));
     });
 
     test("findChannel auto-creates a channel if it does not exist", () => {
-        const ch = sound.findChannel("new-channel");
+        const ch = sound.channels.find("new-channel");
         expect(ch).toBeDefined();
         expect(ch.alias).toBe("new-channel");
     });
 
     test("addChannel returns undefined when alias already exists", () => {
-        sound.addChannel("music");
-        expect(sound.addChannel("music")).toBeUndefined();
+        sound.channels.add("music");
+        expect(sound.channels.add("music")).toBeUndefined();
     });
 
     test("channels.values returns all registered channels", () => {
@@ -349,45 +343,45 @@ describe("sound channels", () => {
     });
 
     test("channel volume defaults to 1", () => {
-        expect(sound.addChannel("music")!.volume).toBe(1);
+        expect(sound.channels.add("music")!.volume).toBe(1);
     });
 
     test("channel volume can be set to 0", () => {
-        const ch = sound.addChannel("music")!;
+        const ch = sound.channels.add("music")!;
         ch.volume = 0;
         expect(ch.volume).toBe(0);
     });
 
     test("channel muted defaults to false", () => {
-        expect(sound.addChannel("music")!.muted).toBe(false);
+        expect(sound.channels.add("music")!.muted).toBe(false);
     });
 
     test("background channel property reflects the options passed to addChannel", () => {
-        expect(sound.addChannel("bgm", { background: true })!.background).toBe(true);
-        expect(sound.addChannel("sfx", { background: false })!.background).toBe(false);
+        expect(sound.channels.add("bgm", { background: true })!.background).toBe(true);
+        expect(sound.channels.add("sfx", { background: false })!.background).toBe(false);
     });
 
     test("addChannel with array does not share the options object between channels", () => {
-        sound.addChannel(["a", "b"], { volume: 0.5 });
-        const chA = sound.findChannel("a");
-        const chB = sound.findChannel("b");
+        sound.channels.add(["a", "b"], { volume: 0.5 });
+        const chA = sound.channels.find("a");
+        const chB = sound.channels.find("b");
         chA.volume = 0.8;
         // Mutating chA must not affect chB
         expect(chB.volume).toBeCloseTo(0.5);
     });
 
-    test("pauseUnsavedAll/resumeUnsavedAll do not affect per-media paused state", () => {
-        sound.addChannel("music");
+    test("unsaved.pauseAll/unsaved.resumeAll do not affect per-media paused state", () => {
+        sound.channels.add("music");
         const inst = makeFakeMediaInstance({ channelAlias: "music", soundAlias: "music-track" });
         SoundRegistry.mediaInstances.set("music-track", inst);
 
         expect(inst.paused).toBe(false);
 
-        // pauseUnsavedAll actually pauses playing instances, then resumeUnsavedAll restores them
-        sound.pauseUnsavedAll("music");
+        // unsaved.pauseAll actually pauses playing instances, then unsaved.resumeAll restores them
+        sound.unsaved.pauseAll("music");
         expect(inst.paused).toBe(true);
 
-        sound.resumeUnsavedAll("music");
+        sound.unsaved.resumeAll("music");
         expect(inst.paused).toBe(false);
     });
 
@@ -439,41 +433,25 @@ describe("sound play routing and mediaInstances tracking", () => {
     });
 
     test("play() with explicit channel option routes to the specified channel", async () => {
-        sound.addChannel("bgm");
+        sound.channels.add("bgm");
         await sound.play("my-sound", { channel: "bgm" });
         expect(SoundRegistry.mediaInstances.get("my-sound")?.channelAlias).toBe("bgm");
     });
 
     test("changing defaultChannelAlias routes subsequent play() calls to the new default", async () => {
-        sound.addChannel("custom-default");
+        sound.channels.add("custom-default");
         sound.defaultChannelAlias = "custom-default";
         await sound.play("my-sound");
         expect(SoundRegistry.mediaInstances.get("my-sound")?.channelAlias).toBe("custom-default");
     });
 
     test("explicit channel option always overrides defaultChannelAlias", async () => {
-        sound.addChannel("explicit-channel");
+        sound.channels.add("explicit-channel");
         sound.defaultChannelAlias = "other-default";
         await sound.play("my-sound", { channel: "explicit-channel" });
         expect(SoundRegistry.mediaInstances.get("my-sound")?.channelAlias).toBe(
             "explicit-channel",
         );
-    });
-
-    test("playTransient creates a Player without adding to tracked mediaInstances", async () => {
-        const loadSpy = vi.spyOn(sound as any, "load").mockResolvedValue(undefined);
-        SoundRegistry.bufferRegistry.set("ui-click", {} as any);
-        try {
-            sound.addChannel("pause-menu");
-            // Use autostart: false to prevent player.start() from running against
-            // the real (non-mocked) Tone.js audio context in this test environment.
-            const result = await sound.playTransient("ui-click", { autostart: false, volume: 0.2 });
-            expect(result).toBeDefined();
-            expect(SoundRegistry.mediaInstances.has("ui-click")).toBe(false);
-        } finally {
-            SoundRegistry.bufferRegistry.delete("ui-click");
-            loadSpy.mockRestore();
-        }
     });
 
     test("unsaved.playTransient creates a Player without adding to tracked mediaInstances", async () => {
@@ -525,24 +503,24 @@ describe("sound play routing and mediaInstances tracking", () => {
 describe("stopTransientAll", () => {
     beforeEach(() => clearSound());
 
-    test("sound.stopTransientAll() calls stop() on every player in SoundRegistry.transients", () => {
+    test("sound.unsaved.stopTransientAll() calls stop() on every player in SoundRegistry.transients", () => {
         const player1 = { stop: vi.fn() } as any;
         const player2 = { stop: vi.fn() } as any;
         SoundRegistry.transients.add(player1);
         SoundRegistry.transients.add(player2);
 
-        sound.stopTransientAll();
+        sound.unsaved.stopTransientAll();
 
         expect(player1.stop).toHaveBeenCalledOnce();
         expect(player2.stop).toHaveBeenCalledOnce();
         expect(SoundRegistry.transients.size).toBe(0);
     });
 
-    test("sound.stopTransientAll() does not affect media tracked by play()", () => {
+    test("sound.unsaved.stopTransientAll() does not affect media tracked by play()", () => {
         const inst = makeFakeMediaInstance({ channelAlias: "ch1", soundAlias: "bg" });
         SoundRegistry.mediaInstances.set("persistent", inst);
 
-        sound.stopTransientAll();
+        sound.unsaved.stopTransientAll();
 
         expect(inst.stop).not.toHaveBeenCalled();
     });
@@ -553,14 +531,9 @@ describe("stopTransientAll", () => {
         // Simulate early removal (e.g. 'end' event fired before stopTransientAll)
         SoundRegistry.transients.delete(player);
 
-        sound.stopTransientAll();
+        sound.unsaved.stopTransientAll();
 
         expect(player.stop).not.toHaveBeenCalled();
-    });
-
-    test("sound.stopTransientAll() is chainable", () => {
-        const result = sound.stopTransientAll();
-        expect(result).toBe(sound);
     });
 
     test("sound.unsaved.stopTransientAll() stops every player and is chainable off sound.unsaved", () => {
@@ -576,93 +549,76 @@ describe("stopTransientAll", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Tests: pauseUnsavedAll / resumeUnsavedAll on SoundManager
+// Tests: unsaved.pauseAll / unsaved.resumeAll on SoundManager
 // ---------------------------------------------------------------------------
 
-describe("sound.pauseUnsavedAll / sound.resumeUnsavedAll", () => {
+describe("sound.unsaved.pauseAll / sound.unsaved.resumeAll", () => {
     beforeEach(() => clearSound());
 
-    test("sound.pauseUnsavedAll() with a channel alias pauses only playing instances in that channel", () => {
-        sound.addChannel("a");
-        sound.addChannel("b");
+    test("sound.unsaved.pauseAll() with a channel alias pauses only playing instances in that channel", () => {
+        sound.channels.add("a");
+        sound.channels.add("b");
         const instA = makeFakeMediaInstance({ channelAlias: "a", soundAlias: "s1" });
         const instB = makeFakeMediaInstance({ channelAlias: "b", soundAlias: "s2" });
         SoundRegistry.mediaInstances.set("s1", instA);
         SoundRegistry.mediaInstances.set("s2", instB);
-        sound.pauseUnsavedAll("a");
+        sound.unsaved.pauseAll("a");
         expect(instA.paused).toBe(true);
         expect(instB.paused).toBe(false);
     });
 
-    test("sound.pauseUnsavedAll() without argument pauses all playing instances", () => {
-        sound.addChannel("x");
-        sound.addChannel("y");
+    test("sound.unsaved.pauseAll() without argument pauses all playing instances", () => {
+        sound.channels.add("x");
+        sound.channels.add("y");
         const instX = makeFakeMediaInstance({ channelAlias: "x", soundAlias: "sx" });
         const instY = makeFakeMediaInstance({ channelAlias: "y", soundAlias: "sy" });
         SoundRegistry.mediaInstances.set("sx", instX);
         SoundRegistry.mediaInstances.set("sy", instY);
-        sound.pauseUnsavedAll();
+        sound.unsaved.pauseAll();
         expect(instX.paused).toBe(true);
         expect(instY.paused).toBe(true);
     });
 
-    test("sound.resumeUnsavedAll() with a channel alias resumes only system-paused instances in that channel", () => {
-        sound.addChannel("a");
-        sound.addChannel("b");
+    test("sound.unsaved.resumeAll() with a channel alias resumes only system-paused instances in that channel", () => {
+        sound.channels.add("a");
+        sound.channels.add("b");
         const instA = makeFakeMediaInstance({ channelAlias: "a", soundAlias: "s1" });
         const instB = makeFakeMediaInstance({ channelAlias: "b", soundAlias: "s2" });
         SoundRegistry.mediaInstances.set("s1", instA);
         SoundRegistry.mediaInstances.set("s2", instB);
-        sound.pauseUnsavedAll(); // pauses both
-        sound.resumeUnsavedAll("a"); // resumes only channel "a"
+        sound.unsaved.pauseAll(); // pauses both
+        sound.unsaved.resumeAll("a"); // resumes only channel "a"
         expect(instA.paused).toBe(false);
         expect(instB.paused).toBe(true); // still paused
     });
 
-    test("sound.resumeUnsavedAll() without argument resumes all system-paused instances", () => {
-        sound.addChannel("x");
-        sound.addChannel("y");
+    test("sound.unsaved.resumeAll() without argument resumes all system-paused instances", () => {
+        sound.channels.add("x");
+        sound.channels.add("y");
         const instX = makeFakeMediaInstance({ channelAlias: "x", soundAlias: "sx" });
         const instY = makeFakeMediaInstance({ channelAlias: "y", soundAlias: "sy" });
         SoundRegistry.mediaInstances.set("sx", instX);
         SoundRegistry.mediaInstances.set("sy", instY);
-        sound.pauseUnsavedAll();
-        sound.resumeUnsavedAll();
+        sound.unsaved.pauseAll();
+        sound.unsaved.resumeAll();
         expect(instX.paused).toBe(false);
         expect(instY.paused).toBe(false);
     });
 
-    test("resumeUnsavedAll does not resume instances that were already paused before pauseUnsavedAll", () => {
-        sound.addChannel("music");
+    test("unsaved.resumeAll does not resume instances that were already paused before unsaved.pauseAll", () => {
+        sound.channels.add("music");
         const alreadyPaused = makeFakeMediaInstance({ channelAlias: "music", soundAlias: "track1", paused: true });
         const playing = makeFakeMediaInstance({ channelAlias: "music", soundAlias: "track2" });
         SoundRegistry.mediaInstances.set("track1", alreadyPaused);
         SoundRegistry.mediaInstances.set("track2", playing);
 
-        sound.pauseUnsavedAll(); // should only system-pause "track2"
+        sound.unsaved.pauseAll(); // should only system-pause "track2"
         expect(alreadyPaused.paused).toBe(true); // unchanged
         expect(playing.paused).toBe(true); // paused by system
 
-        sound.resumeUnsavedAll(); // should only resume "track2"
+        sound.unsaved.resumeAll(); // should only resume "track2"
         expect(alreadyPaused.paused).toBe(true); // still paused
         expect(playing.paused).toBe(false); // resumed by system
-    });
-
-    test("pauseUnsavedAll/resumeUnsavedAll do not mutate per-media paused option", () => {
-        sound.addChannel("music");
-        const inst = makeFakeMediaInstance({ channelAlias: "music", soundAlias: "track", stepCounter: 1 });
-        SoundRegistry.mediaInstances.set("track", inst);
-        expect(inst.paused).toBe(false);
-        sound.pauseUnsavedAll("music");
-        expect(inst.paused).toBe(true);
-        sound.resumeUnsavedAll("music");
-        expect(inst.paused).toBe(false);
-    });
-
-    test("pauseUnsavedAll and resumeUnsavedAll are chainable", () => {
-        sound.addChannel("ch");
-        expect(sound.pauseUnsavedAll("ch")).toBe(sound);
-        expect(sound.resumeUnsavedAll("ch")).toBe(sound);
     });
 
     test("unsaved.pauseAll/unsaved.resumeAll do not mutate per-media paused option", () => {
@@ -728,7 +684,7 @@ describe("MediaInstance.paused setter — double-start guard", () => {
         // restore() must not trigger a second start() via the paused=false call.
         const loadSpy = vi.spyOn(sound as any, "load").mockResolvedValue(undefined);
         SoundRegistry.bufferRegistry.set("sfx_whoosh", {} as any);
-        sound.addChannel("sfx");
+        sound.channels.add("sfx");
         const startSpy = vi.spyOn(MediaInstance.prototype, "start");
 
         try {
@@ -797,8 +753,8 @@ describe("background channel settings restoration", () => {
         paused?: boolean;
         loop?: boolean;
         volume?: number;
-        muted?: boolean;
-        speed?: number;
+        mute?: boolean;
+        playbackRate?: number;
         filters?: any[];
         delay?: number;
         end?: number;
@@ -817,8 +773,8 @@ describe("background channel settings restoration", () => {
                         loop: opts.loop ?? false,
                         volume: opts.volume ?? 1,
                         // Use Tone.js PlayerOptions keys so the memory setter picks them up
-                        mute: opts.muted ?? false,
-                        playbackRate: opts.speed ?? 1,
+                        mute: opts.mute ?? false,
+                        playbackRate: opts.playbackRate ?? 1,
                         ...(opts.filters !== undefined && { filters: opts.filters }),
                         ...(opts.delay !== undefined && { delay: opts.delay }),
                         ...(opts.end !== undefined && { end: opts.end }),
@@ -840,7 +796,7 @@ describe("background channel settings restoration", () => {
     }
 
     test("restore() updates loop on a running background instance", async () => {
-        sound.addChannel("bgm", { background: true });
+        sound.channels.add("bgm", { background: true });
         const inst = makeRegisteredBgInst({ loop: false });
 
         // stepCounter=99 in state differs from GameUnifier.stepCounter (0), so falls into the else branch
@@ -850,7 +806,7 @@ describe("background channel settings restoration", () => {
     });
 
     test("restore() updates volume on a running background instance", async () => {
-        sound.addChannel("bgm", { background: true });
+        sound.channels.add("bgm", { background: true });
         const inst = makeRegisteredBgInst({ volume: 1 });
 
         await sound.restore(makeBackgroundState({ volume: 0.5 }));
@@ -858,26 +814,26 @@ describe("background channel settings restoration", () => {
         expect(inst.volume).toBe(0.5);
     });
 
-    test("restore() updates muted on a running background instance", async () => {
-        sound.addChannel("bgm", { background: true });
-        const inst = makeRegisteredBgInst({ muted: false });
+    test("restore() updates mute on a running background instance", async () => {
+        sound.channels.add("bgm", { background: true });
+        const inst = makeRegisteredBgInst({ mute: false });
 
-        await sound.restore(makeBackgroundState({ muted: true }));
+        await sound.restore(makeBackgroundState({ mute: true }));
 
-        expect(inst.muted).toBe(true);
+        expect(inst.mute).toBe(true);
     });
 
-    test("restore() updates speed on a running background instance", async () => {
-        sound.addChannel("bgm", { background: true });
-        const inst = makeRegisteredBgInst({ speed: 1 });
+    test("restore() updates playbackRate on a running background instance", async () => {
+        sound.channels.add("bgm", { background: true });
+        const inst = makeRegisteredBgInst({ playbackRate: 1 });
 
-        await sound.restore(makeBackgroundState({ speed: 0.75 }));
+        await sound.restore(makeBackgroundState({ playbackRate: 0.75 }));
 
-        expect(inst.speed).toBe(0.75);
+        expect(inst.playbackRate).toBe(0.75);
     });
 
     test("restore() updates paused on a running background instance", async () => {
-        sound.addChannel("bgm", { background: true });
+        sound.channels.add("bgm", { background: true });
         const inst = makeRegisteredBgInst();
 
         await sound.restore(makeBackgroundState({ paused: true }));
@@ -886,19 +842,19 @@ describe("background channel settings restoration", () => {
     });
 
     test("restore() does not change settings when they already match", async () => {
-        sound.addChannel("bgm", { background: true });
-        const inst = makeRegisteredBgInst({ loop: true, volume: 0.5, muted: false });
+        sound.channels.add("bgm", { background: true });
+        const inst = makeRegisteredBgInst({ loop: true, volume: 0.5, mute: false });
 
-        await sound.restore(makeBackgroundState({ loop: true, volume: 0.5, muted: false }));
+        await sound.restore(makeBackgroundState({ loop: true, volume: 0.5, mute: false }));
 
         // No changes expected
         expect(inst.loop).toBe(true);
         expect(inst.volume).toBe(0.5);
-        expect(inst.muted).toBe(false);
+        expect(inst.mute).toBe(false);
     });
 
     test("restore() updates filters on a running background instance", async () => {
-        sound.addChannel("bgm", { background: true });
+        sound.channels.add("bgm", { background: true });
         const inst = makeRegisteredBgInst();
 
         await sound.restore(makeBackgroundState({ filters: [] }));
@@ -908,7 +864,7 @@ describe("background channel settings restoration", () => {
     });
 
     test("restore() applies extra options to a running background instance without throwing", async () => {
-        sound.addChannel("bgm", { background: true });
+        sound.channels.add("bgm", { background: true });
         makeRegisteredBgInst();
 
         await expect(
@@ -934,5 +890,29 @@ describe("defaultChannelAlias", () => {
     test("defaultChannelAlias can be changed", () => {
         sound.defaultChannelAlias = "bgm";
         expect(sound.defaultChannelAlias).toBe("bgm");
+    });
+});
+
+// ---------------------------------------------------------------------------
+// Tests: deprecated sound APIs removed in v1.10.0
+// ---------------------------------------------------------------------------
+
+describe("deprecated sound APIs (removed in v1.10.0)", () => {
+    test.each([
+        "speedAll",
+        "add",
+        "playTransient",
+        "pauseUnsavedAll",
+        "resumeUnsavedAll",
+        "stopTransientAll",
+        "addChannel",
+        "findChannel",
+    ])("sound.%s is no longer available", (name) => {
+        expect(name in sound).toBe(false);
+    });
+
+    test("media instances no longer expose the muted/speed aliases of mute/playbackRate", () => {
+        expect("muted" in MediaInstance.prototype).toBe(false);
+        expect("speed" in MediaInstance.prototype).toBe(false);
     });
 });

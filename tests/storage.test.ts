@@ -8,15 +8,15 @@ const temTestLabel = newLabel<{
     counter: number;
 }>("tempStorageCounter", [
     ({ counter }) => {
-        storage.setTempVariable("counter", counter + 1);
+        storage.temp.set("counter", counter + 1);
     },
     () => {
         const counter = storage.get<number>("counter") || 0;
-        storage.setTempVariable("counter", counter + 1);
+        storage.temp.set("counter", counter + 1);
     },
     () => {
         const counter = storage.get<number>("counter") || 0;
-        storage.setTempVariable("counter", counter + 1);
+        storage.temp.set("counter", counter + 1);
     },
     async (props, { labelId }) => {
         const counter = storage.get<number>("counter") || 0;
@@ -134,40 +134,40 @@ test("setTempVariable & getTempVariable", async () => {
     await narration.continue({});
     expect(storage.get("counter")).toBe(21);
     storage.set("test", "test");
-    storage.setTempVariable("test", "no");
-    narration.closeCurrentLabel();
+    storage.temp.set("test", "no");
+    narration.labels.closeCurrent();
     expect(storage.get("counter")).toBe(21);
     expect(storage.get("test")).toBe("test");
-    narration.closeAllLabels();
+    narration.labels.closeAll();
     expect(storage.get("counter")).toBe(1);
 });
 
 test("setFlag & getFlag", async () => {
-    storage.setFlag("test", true);
-    expect(storage.getFlag("test")).toBe(true);
-    expect(storage.getFlag("Test")).toBe(false);
-    storage.setFlag("Test", true);
-    expect(storage.getFlag("test")).toBe(true);
-    expect(storage.getFlag("Test")).toBe(true);
-    storage.setFlag("test", false);
-    expect(storage.getFlag("test")).toBe(false);
-    expect(storage.getFlag("Test")).toBe(true);
-    storage.setFlag("test", true);
-    expect(storage.getFlag("test")).toBe(true);
-    expect(storage.getFlag("Test")).toBe(true);
-    storage.setFlag("test", false);
-    expect(storage.getFlag("test")).toBe(false);
-    expect(storage.getFlag("Test")).toBe(true);
-    storage.setFlag("test", true);
-    expect(storage.getFlag("test")).toBe(true);
-    expect(storage.getFlag("Test")).toBe(true);
-    storage.setFlag("test", false);
-    expect(storage.getFlag("test")).toBe(false);
-    expect(storage.getFlag("Test")).toBe(true);
-    storage.setFlag("test", true);
-    expect(storage.getFlag("test")).toBe(true);
-    expect(storage.getFlag("Test")).toBe(true);
-    storage.setFlag("test", false);
+    storage.flags.set("test", true);
+    expect(storage.flags.get("test")).toBe(true);
+    expect(storage.flags.get("Test")).toBe(false);
+    storage.flags.set("Test", true);
+    expect(storage.flags.get("test")).toBe(true);
+    expect(storage.flags.get("Test")).toBe(true);
+    storage.flags.set("test", false);
+    expect(storage.flags.get("test")).toBe(false);
+    expect(storage.flags.get("Test")).toBe(true);
+    storage.flags.set("test", true);
+    expect(storage.flags.get("test")).toBe(true);
+    expect(storage.flags.get("Test")).toBe(true);
+    storage.flags.set("test", false);
+    expect(storage.flags.get("test")).toBe(false);
+    expect(storage.flags.get("Test")).toBe(true);
+    storage.flags.set("test", true);
+    expect(storage.flags.get("test")).toBe(true);
+    expect(storage.flags.get("Test")).toBe(true);
+    storage.flags.set("test", false);
+    expect(storage.flags.get("test")).toBe(false);
+    expect(storage.flags.get("Test")).toBe(true);
+    storage.flags.set("test", true);
+    expect(storage.flags.get("test")).toBe(true);
+    expect(storage.flags.get("Test")).toBe(true);
+    storage.flags.set("test", false);
 });
 
 test("storage external handler is triggered with unprefixed keys", async () => {

@@ -54,39 +54,11 @@ export default interface StorageManagerInterface {
      */
     remove(key: string): void;
     /**
-     * Set a variable in the temporary storage. The lifespan of the variable is the number of opened labels.
-     * To get the temporary variable, use {@link get}
-     * @param key The key of the temporary variable
-     * @param value The value of the temporary variable. If undefined, the variable will be removed
-     * @returns
-     * @deprecated Use {@link temp}.set instead.
-     */
-    setTempVariable(key: string, value: StorageElementType): void;
-    /**
-     * Remove a temporary variable
-     * @param key The key of the temporary variable
-     * @deprecated Use {@link temp}.remove instead.
-     */
-    removeTempVariable(key: string): void;
-    /**
      * Namespace for operations on temporary storage variables, whose lifespan is expressed in number of opened labels.
+     * To read a temporary variable, use {@link get}.
      */
     readonly temp: StorageTempInterface;
 
-    /**
-     * Set a flag to true or false.
-     * @param key The name of the flag
-     * @param value The value of the flag.
-     * @deprecated Use {@link flags}.set instead.
-     */
-    setFlag(key: string, value: boolean): void;
-    /**
-     * Get the value of a flag
-     * @param key The name of the flag
-     * @returns The value of the flag
-     * @deprecated Use {@link flags}.get instead.
-     */
-    getFlag(key: string): boolean;
     /**
      * Namespace for operations on flags.
      */

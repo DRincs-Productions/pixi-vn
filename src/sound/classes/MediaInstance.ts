@@ -126,18 +126,6 @@ export default class MediaInstance extends Player implements MediaInterface {
             }
         }
     }
-    get muted(): boolean {
-        return this.mute;
-    }
-    set muted(value: boolean) {
-        this.mute = value;
-    }
-    get speed(): number {
-        return this.playbackRate;
-    }
-    set speed(value: number) {
-        this.playbackRate = value;
-    }
     override stop(time?: StopTime): this {
         SoundRegistry.mediaInstances.delete(this.alias);
         return super.stop(time);

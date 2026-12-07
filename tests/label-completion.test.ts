@@ -54,7 +54,7 @@ test("a label is completed only once it runs out of steps", async () => {
 
     expect(narration.queries.isLabelAlreadyCompleted(label)).toBe(true);
     expect(narration.queries.isLabelAlreadyCompleted("lcmp_basic")).toBe(true);
-    expect(narration.isLabelAlreadyCompleted("lcmp_basic")).toBe(true);
+    expect(narration.queries.isLabelAlreadyCompleted("lcmp_basic")).toBe(true);
 });
 
 test("closing a label explicitly does not complete it", async () => {

@@ -268,10 +268,16 @@ describe("animateOldComponentOut", () => {
         expect(spy.mock.calls.some((c) => c[0] === "alias")).toBe(true);
     });
 
-    test("moveIn: the deprecated removeOldComponentWithMoveOut still maps to the new field", async () => {
+    test("moveIn: animateOldComponentOut animates the replaced element out", async () => {
         const animate = vi.spyOn(canvas, "animate").mockReturnValue("canvas-ticker");
-        await transitions.moveIn("alias", sprite(), { removeOldComponentWithMoveOut: true });
+        await transitions.moveIn("alias", sprite(), { animateOldComponentOut: true });
         expect(animate.mock.calls.some((c) => c[0] === "alias_temp_movein")).toBe(true);
+    });
+
+    test("moveIn: the removeOldComponentWithMoveOut alias (removed in v1.10.0) is no longer read", async () => {
+        const animate = vi.spyOn(canvas, "animate").mockReturnValue("canvas-ticker");
+        await transitions.moveIn("alias", sprite(), { removeOldComponentWithMoveOut: true } as any);
+        expect(animate.mock.calls.some((c) => c[0] === "alias_temp_movein")).toBe(false);
     });
 
     test("moveIn: animateOldComponentOut is off by default", async () => {

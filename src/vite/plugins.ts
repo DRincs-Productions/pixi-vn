@@ -261,9 +261,8 @@ export interface VitePluginPixivnOptions {
      *   `PixivnAssetAliasIds` in `@drincs/pixi-vn/canvas` (the same `declare module` pattern used
      *   for `PixivnCharacterIds` / `PixivnLabelIds`), narrowing `BundleIdType` / `AssetAliasIdType`
      *   (also exported from `@drincs/pixi-vn/canvas`) from `string` to unions of known literals.
-     * - seeds the dev-server's `GET /__pixi-vn/assets/manifest` endpoint with this manifest
-     *   immediately, so it is available without the browser having to `POST` it first (see
-     *   {@link PIXIVN_DEV_API_ASSETS_MANIFEST}). A later `POST` (deprecated) still overrides it.
+     * - serves this manifest from the dev-server's `GET /__pixi-vn/assets/manifest` endpoint
+     *   (see {@link PIXIVN_DEV_API_ASSETS_MANIFEST}).
      *
      * `api.setAssetsManifest(manifest)` remains available as a lower-level escape hatch for
      * pushing an already-computed manifest from outside this plugin entirely (e.g. from a
@@ -375,17 +374,15 @@ export interface VitePluginPixivnOptions {
  *
  * **Dev-server HTTP endpoints**
  *
- * - `GET  /__pixi-vn/characters` — retrieve registered characters
- * - `POST /__pixi-vn/characters` — *(deprecated)* update from client; use the `characters` option instead
- * - `GET  /__pixi-vn/labels` — retrieve narration labels
- * - `POST /__pixi-vn/labels` — *(deprecated)* update from client; use the `labels` / `content` option instead
- * - `GET  /__pixi-vn/assets/manifest` — retrieve PIXI assets manifest (immediately available
- *   when the `assetsManifest` option is set or `api.setAssetsManifest` has been called; otherwise
- *   404 until a client `POST`)
- * - `POST /__pixi-vn/assets/manifest` — *(deprecated)* update from client; use the
- *   `assetsManifest` option instead
+ * - `GET  /__pixi-vn/characters` — retrieve registered characters (from the `characters` / `content` option)
+ * - `GET  /__pixi-vn/labels` — retrieve narration labels (from the `labels` / `content` option)
+ * - `GET  /__pixi-vn/assets/manifest` — retrieve PIXI assets manifest (available once the
+ *   `assetsManifest` option is set or `api.setAssetsManifest` has been called; otherwise 404)
  * - `GET  /__pixi-vn/canvas-options` — retrieve canvas rendering options
  * - `POST /__pixi-vn/canvas-options` — update canvas options from client
+ *
+ * The characters, labels and assets manifest endpoints are read-only: a `POST` to them answers
+ * `405 Method Not Allowed`.
  *
  * **Plugin API** (consumed by `vitePluginInk`):
  * - `api.contentLoaded` — `Promise<void>` that resolves once all content modules have finished
@@ -828,14 +825,18 @@ export function vitePluginPixivn(options?: VitePluginPixivnOptions): Plugin {
         characters: null,
         labels: null,
         // Seed from the plain-value form of the `assetsManifest` option, if provided, so `GET
-        // /__pixi-vn/assets/manifest` returns it immediately instead of 404-ing until the
-        // browser `POST`s one (see `VitePluginPixivnOptions.assetsManifest`). The function form
-        // populates this asynchronously instead, via `refreshAssetsManifest`.
+        // /__pixi-vn/assets/manifest` returns it immediately (see
+        // `VitePluginPixivnOptions.assetsManifest`). The function form populates this
+        // asynchronously instead, via `refreshAssetsManifest`.
         manifest: currentAssetsManifest ?? null,
         canvasOptions: null,
     };
 
-    function createStateHandler(key: keyof typeof state, stateName: string) {
+    function createStateHandler(
+        key: keyof typeof state,
+        stateName: string,
+        options: { allowPost?: boolean } = {},
+    ) {
         return (req: IncomingMessage, res: ServerResponse): void => {
             res.setHeader("Content-Type", "application/json");
 
@@ -852,6 +853,12 @@ export function vitePluginPixivn(options?: VitePluginPixivnOptions): Plugin {
             }
 
             if (req.method === "POST") {
+                if (!options.allowPost) {
+                    res.statusCode = 405;
+                    res.setHeader("Allow", "GET");
+                    res.end(JSON.stringify({ error: `${stateName} is read-only` }));
+                    return;
+                }
                 let body = "";
                 req.on("data", (chunk: Buffer) => {
                     body += chunk.toString();
@@ -1064,22 +1071,16 @@ export function vitePluginPixivn(options?: VitePluginPixivnOptions): Plugin {
                 });
             }
 
-            /**
-             * GET  /__pixi-vn/characters — retrieve registered characters.
-             * POST /__pixi-vn/characters — @deprecated use the `characters` / `content` option instead.
-             */
+            /** GET /__pixi-vn/characters — retrieve registered characters. */
             server.middlewares.use(
                 PIXIVN_DEV_API_CHARACTERS,
                 createStateHandler("characters", "Characters"),
             );
 
-            /**
-             * GET  /__pixi-vn/labels — retrieve narration labels.
-             * POST /__pixi-vn/labels — @deprecated use the `labels` / `content` option instead.
-             */
+            /** GET /__pixi-vn/labels — retrieve narration labels. */
             server.middlewares.use(PIXIVN_DEV_API_LABELS, createStateHandler("labels", "Labels"));
 
-            /** GET / POST /__pixi-vn/assets/manifest */
+            /** GET /__pixi-vn/assets/manifest — retrieve the assets manifest. */
             server.middlewares.use(
                 PIXIVN_DEV_API_ASSETS_MANIFEST,
                 createStateHandler("manifest", "Manifest"),
@@ -1088,7 +1089,7 @@ export function vitePluginPixivn(options?: VitePluginPixivnOptions): Plugin {
             /** GET / POST /__pixi-vn/canvas-options */
             server.middlewares.use(
                 PIXIVN_DEV_API_CANVAS_OPTIONS,
-                createStateHandler("canvasOptions", "Canvas options"),
+                createStateHandler("canvasOptions", "Canvas options", { allowPost: true }),
             );
         },
 

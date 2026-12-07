@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import CanvasManager from "../src/canvas/CanvasManager";
 import CanvasManagerStatic from "../src/canvas/CanvasManagerStatic";
-import { TickersManagerStatic } from "../src/tickers";
+import { tickers, TickersManagerStatic } from "../src/tickers";
 
 function createTicker(paused = false) {
     let pausedValue = paused;
@@ -144,7 +144,7 @@ describe("CanvasManager gameLayer render controls", () => {
     });
 });
 
-describe("CanvasManager.tickers namespace", () => {
+describe("tickers namespace", () => {
     afterEach(() => {
         TickersManagerStatic._currentTickers.clear();
         TickersManagerStatic._currentTickersSequence.clear();
@@ -152,84 +152,106 @@ describe("CanvasManager.tickers namespace", () => {
     });
 
     test("tickers.currentTickers exposes the same map as TickersManagerStatic._currentTickers", () => {
-        const manager = new CanvasManager();
-        expect(manager.tickers.currentTickers).toBe(TickersManagerStatic._currentTickers);
+        expect(tickers.currentTickers).toBe(TickersManagerStatic._currentTickers);
     });
 
     test("tickers.currentTickersSteps exposes the same map as TickersManagerStatic._currentTickersSequence", () => {
-        const manager = new CanvasManager();
-        expect(manager.tickers.currentTickersSteps).toBe(TickersManagerStatic._currentTickersSequence);
+        expect(tickers.currentTickersSteps).toBe(TickersManagerStatic._currentTickersSequence);
     });
 
     test("tickers.find returns the ticker registered under the given id", () => {
-        const manager = new CanvasManager();
         const ticker = createTicker();
         TickersManagerStatic._currentTickers.set("t1", { ticker } as any);
-        expect(manager.tickers.find("t1")).toBe(ticker);
-        expect(manager.tickers.find("missing")).toBeUndefined();
+        expect(tickers.find("t1")).toBe(ticker);
+        expect(tickers.find("missing")).toBeUndefined();
     });
 
     test("tickers.remove stops and removes the ticker", () => {
-        const manager = new CanvasManager();
         const ticker = createTicker();
         TickersManagerStatic._currentTickers.set("t1", { ticker } as any);
-        manager.tickers.remove("t1");
+        tickers.remove("t1");
         expect(ticker.stop).toHaveBeenCalledOnce();
         expect(TickersManagerStatic._currentTickers.has("t1")).toBe(false);
     });
 
     test("tickers.removeAll clears every running ticker", () => {
-        const manager = new CanvasManager();
         TickersManagerStatic._currentTickers.set("t1", { ticker: createTicker() } as any);
         TickersManagerStatic._currentTickers.set("t2", { ticker: createTicker() } as any);
-        manager.tickers.removeAll();
+        tickers.removeAll();
         expect(TickersManagerStatic._currentTickers.size).toBe(0);
     });
 
     test("tickers.pause and tickers.resume by canvas alias", () => {
-        const manager = new CanvasManager();
         const ticker = createTicker(false);
         (ticker as any).canvasElementAliases = ["alien"];
         (ticker as any).alias = "RotateTicker";
         TickersManagerStatic._currentTickers.set("t1", { ticker } as any);
 
-        const pausedIds = manager.tickers.pause({ canvasAlias: "alien" });
+        const pausedIds = tickers.pause({ canvasAlias: "alien" });
         expect(pausedIds).toEqual(["t1"]);
         expect(ticker.pause).toHaveBeenCalledOnce();
 
-        manager.tickers.resume({ canvasAlias: "alien" });
+        tickers.resume({ canvasAlias: "alien" });
         expect(ticker.play).toHaveBeenCalledOnce();
     });
 
     test("tickers.isPaused always returns false (stub kept for backward compatibility)", () => {
-        const manager = new CanvasManager();
-        expect(manager.tickers.isPaused("alien")).toBe(false);
+        expect(tickers.isPaused("alien")).toBe(false);
     });
 
     test("tickers.transfer removes the old alias from a ticker's canvasElementAliases in 'move' mode", () => {
-        const manager = new CanvasManager();
         const ticker = createTicker(false);
         (ticker as any).canvasElementAliases = ["old"];
         (ticker as any).alias = "RotateTicker";
         (ticker as any).args = {};
         TickersManagerStatic._currentTickers.set("t1", { ticker } as any);
 
-        manager.tickers.transfer("old", "new", "move");
+        tickers.transfer("old", "new", "move");
 
         expect(ticker.canvasElementAliases).toEqual([]);
     });
 
-    test("deprecated flat methods delegate to the tickers namespace", () => {
+    test("tickers.addSequence was removed in v1.10.0", () => {
+        expect(tickers).not.toHaveProperty("addSequence");
+    });
+});
+
+describe("CanvasManager deprecated members (removed in v1.10.0)", () => {
+    test.each([
+        "gameLayer",
+        "tickers",
+        "currentTickers",
+        "currentTickersSteps",
+        "findTicker",
+        "addTicker",
+        "addTickersSequence",
+        "onTickerComplete",
+        "unlinkComponentFromTicker",
+        "removeAllTickers",
+        "removeTicker",
+        "pauseTicker",
+        "resumeTicker",
+        "isTickerPaused",
+        "transferTickers",
+        "completeTickerOnStepEnd",
+        "forceCompletionOfTicker",
+        "addLayer",
+        "getLayer",
+        "removeLayer",
+        "addHtmlLayer",
+        "removeHtmlLayer",
+        "getHtmlLayer",
+    ])("canvas.%s is no longer available", (name) => {
+        expect(name in new CanvasManager()).toBe(false);
+    });
+
+    test("the layers and htmlLayers namespaces are still available", () => {
         const manager = new CanvasManager();
-        const ticker = createTicker();
-        TickersManagerStatic._currentTickers.set("t1", { ticker } as any);
-
-        expect(manager.findTicker("t1")).toBe(ticker);
-        expect(manager.currentTickers).toBe(manager.tickers.currentTickers);
-        expect(manager.currentTickersSteps).toBe(manager.tickers.currentTickersSteps);
-
-        manager.removeTicker("t1");
-        expect(ticker.stop).toHaveBeenCalledOnce();
-        expect(TickersManagerStatic._currentTickers.has("t1")).toBe(false);
+        expect(typeof manager.layers.add).toBe("function");
+        expect(typeof manager.layers.get).toBe("function");
+        expect(typeof manager.layers.remove).toBe("function");
+        expect(typeof manager.htmlLayers.add).toBe("function");
+        expect(typeof manager.htmlLayers.get).toBe("function");
+        expect(typeof manager.htmlLayers.remove).toBe("function");
     });
 });

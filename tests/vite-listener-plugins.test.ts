@@ -9,21 +9,6 @@ vi.mock("@drincs/pixi-vn/canvas", () => ({
     },
 }));
 
-vi.mock("@drincs/pixi-vn/pixi.js", () => ({
-    default: {
-        Assets: {
-            resolver: {
-                _assetMap: {
-                    asset1: { alias: ["asset1"], src: "asset1.png" },
-                },
-                _bundles: {
-                    bundle1: ["asset1"],
-                },
-            },
-        },
-    },
-}));
-
 import {
     isViteDevelopmentMode,
     setupPixivnViteData,
@@ -99,13 +84,21 @@ describe("setupPixivnViteData", () => {
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    test("calls fetch for the manifest endpoint in vite development mode", async () => {
+    test("does not send the assets manifest (the Vite plugin options provide it)", async () => {
+        const { canvas } = await import("@drincs/pixi-vn/canvas");
+        (canvas as any).isInitialized = true;
         addViteClientScript();
         await setupPixivnViteData();
 
         const calledUrls = fetchMock.mock.calls.map((call) => call[0]);
-        expect(calledUrls).toContain(PIXIVN_DEV_API_ASSETS_MANIFEST);
-        expect(calledUrls).not.toContain(PIXIVN_DEV_API_CANVAS_OPTIONS);
+        expect(calledUrls).not.toContain(PIXIVN_DEV_API_ASSETS_MANIFEST);
+        (canvas as any).isInitialized = false;
+    });
+
+    test("does not call fetch when the canvas is not initialized", async () => {
+        addViteClientScript();
+        await setupPixivnViteData();
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 
     test("calls canvas-options endpoint when canvas is initialized", async () => {
@@ -120,18 +113,25 @@ describe("setupPixivnViteData", () => {
     });
 
     test("sends each request as POST with application/json content-type", async () => {
+        const { canvas } = await import("@drincs/pixi-vn/canvas");
+        (canvas as any).isInitialized = true;
         addViteClientScript();
         await setupPixivnViteData();
 
+        expect(fetchMock).toHaveBeenCalled();
         for (const [, options] of fetchMock.mock.calls) {
             expect(options.method).toBe("POST");
             expect(options.headers["Content-Type"]).toBe("application/json");
         }
+        (canvas as any).isInitialized = false;
     });
 
     test("handles fetch rejection gracefully without throwing", async () => {
+        const { canvas } = await import("@drincs/pixi-vn/canvas");
+        (canvas as any).isInitialized = true;
         fetchMock.mockRejectedValue(new Error("Network error"));
         addViteClientScript();
         await expect(setupPixivnViteData()).resolves.toBeUndefined();
+        (canvas as any).isInitialized = false;
     });
 });

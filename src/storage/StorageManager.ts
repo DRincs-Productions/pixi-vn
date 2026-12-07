@@ -80,30 +80,6 @@ export default class StorageManager implements StorageManagerInterface {
             this.temp.deadlines.delete(key);
         }
     }
-    /**
-     * @deprecated Use {@link temp}.set instead.
-     */
-    public setTempVariable(key: string, value: StorageElementType) {
-        this.temp.set(key, value);
-    }
-    /**
-     * @deprecated Use {@link temp}.remove instead.
-     */
-    public removeTempVariable(key: string) {
-        this.temp.remove(key);
-    }
-    /**
-     * @deprecated Use {@link flags}.set instead.
-     */
-    setFlag(key: string, value: boolean) {
-        this.flags.set(key, value);
-    }
-    /**
-     * @deprecated Use {@link flags}.get instead.
-     */
-    getFlag(key: string): boolean {
-        return this.flags.get(key);
-    }
     setStorageHandler(value?: StorageExternalStoreHandler) {
         StorageRegistry.setExternalStoreHandler(value);
     }

@@ -145,7 +145,7 @@ test("renamed label and character ids are migrated in the current state", async 
     await loadNewVersion(save);
 
     expect(errors).not.toHaveBeenCalled();
-    expect(narration.openedLabels).toMatchObject([{ label: "intro", currentStepIndex: 2 }]);
+    expect(narration.labels.opened).toMatchObject([{ label: "intro", currentStepIndex: 2 }]);
     expect(characterId(narration.dialogue)).toBe("liam");
     expect(narration.dialogue?.text).toBe("s2");
     expect(RegisteredCharacters.get("liam")?.name).toBe("Renamed by the player");
@@ -163,7 +163,7 @@ test("renamed ids are migrated in the go-back history too", async () => {
     ]);
 
     await stepHistory.back({});
-    expect(narration.openedLabels).toMatchObject([{ label: "intro", currentStepIndex: 1 }]);
+    expect(narration.labels.opened).toMatchObject([{ label: "intro", currentStepIndex: 1 }]);
     expect(characterId(narration.dialogue)).toBe("liam@happy");
     expect(narration.dialogue?.text).toBe("s1");
     expect(storage.get("flag_s1")).toBe(true);

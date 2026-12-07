@@ -66,9 +66,8 @@ export default class StoredClassModel {
      * Update a property in the storage.
      * @param propertyName The name of the property to set.
      * @param value The value to set. If is undefined, the property will be removed from the storage.
-     * @template T The type of the value to set. (Deprecated, it is not necessary to specify the type of the value, it will be inferred from the value)
      */
-    protected setStorageProperty<T>(propertyName: string, value: StorageElementType): void {
+    protected setStorageProperty(propertyName: string, value: StorageElementType): void {
         StorageRegistry.setVariable(this.categoryId, `${this.id}:${propertyName}`, value);
     }
     /**

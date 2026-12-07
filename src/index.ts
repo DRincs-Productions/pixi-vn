@@ -171,7 +171,7 @@ export namespace Game {
                     canvas: canvasData,
                     sound: soundUtils.sound.export(),
                     labelIndex: narrationUtils.NarrationManagerStatic.currentLabelStepIndex || 0,
-                    openedLabels: narrationUtils.narration.openedLabels,
+                    openedLabels: narrationUtils.narration.labels.opened,
                 };
             },
             restoreGameStepState: async (state, navigate) => {
@@ -198,7 +198,7 @@ export namespace Game {
             setStepCounter: (value) => {
                 narrationUtils.NarrationManagerStatic._stepCounter = value;
             },
-            getOpenedLabels: () => narrationUtils.narration.openedLabels.length,
+            getOpenedLabels: () => narrationUtils.narration.labels.opened.length,
             addHistoryItem: (historyInfo, options) => {
                 return historyUtils.stepHistory.add(historyInfo, options);
             },

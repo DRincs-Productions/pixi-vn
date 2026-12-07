@@ -45,7 +45,7 @@ export default class HistoryManagerStatic {
                 openedLabels: [],
             };
         }
-        // canvas.export()/storage.export()/sound.export()/narration.openedLabels already
+        // canvas.export()/storage.export()/sound.export()/narration.labels.opened already
         // each run their own createExportableElement() internally, so by the time a value
         // reaches here (see index.ts's getCurrentGameStepState) it's already a clean, alias-free
         // clone - re-cloning the whole composite object again would be a redundant full-tree

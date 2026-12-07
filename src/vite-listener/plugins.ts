@@ -1,7 +1,6 @@
 import { canvas } from "@drincs/pixi-vn/canvas";
-import type { ApplicationOptions, AssetsManifest } from "@drincs/pixi-vn/pixi.js";
-import { default as PIXI } from "@drincs/pixi-vn/pixi.js";
-import { PIXIVN_DEV_API_ASSETS_MANIFEST, PIXIVN_DEV_API_CANVAS_OPTIONS } from "../vite/costants";
+import type { ApplicationOptions } from "@drincs/pixi-vn/pixi.js";
+import { PIXIVN_DEV_API_CANVAS_OPTIONS } from "../vite/costants";
 
 /**
  * Sends a POST request to the development API endpoint with error handling.
@@ -28,24 +27,6 @@ async function sendToDevApi(
 }
 
 /**
- * Builds the PIXI assets manifest from the resolver's internal state.
- *
- * @returns {AssetsManifest} The constructed assets manifest
- * @private
- */
-function buildAssetsManifest(): AssetsManifest {
-    const assetMap = PIXI.Assets.resolver["_assetMap"];
-    const bundles: { [key: string]: string[] } = PIXI.Assets.resolver["_bundles"];
-
-    return {
-        bundles: Object.entries(bundles).map(([bundleName, assets]) => ({
-            name: bundleName,
-            assets: assets.flatMap((asset) => assetMap[asset] ?? []),
-        })),
-    };
-}
-
-/**
  * Checks if the current runtime is Vite development mode.
  * Detects Vite dev client script injected in development.
  * Assumes default Vite client path starts with `/@vite/client`.
@@ -63,12 +44,15 @@ export function isViteDevelopmentMode(): boolean {
 
 /**
  * Initializes Pixi VN development tools by syncing game state with the Vite dev server.
- * Sends assets manifest and canvas options.
+ * Sends the canvas options (the canvas size), if the canvas is initialized.
+ *
+ * The assets manifest, characters and labels are not sent: the Vite plugin reads them from its
+ * `assetsManifest`, `characters`, `labels` and `content` options.
  *
  * **Note:** This function only operates in Vite development mode and is a no-op in production.
  *
- * **Call this function:** After RegisteredCharacters and RegisteredLabels are populated,
- * typically in your client-side initialization code.
+ * **Call this function:** After the canvas is initialized, typically in your client-side
+ * initialization code.
  *
  * @example
  * ```ts
@@ -86,13 +70,6 @@ export function isViteDevelopmentMode(): boolean {
 export async function setupPixivnViteData(): Promise<void> {
     if (!isViteDevelopmentMode()) {
         return;
-    }
-
-    try {
-        const manifest = buildAssetsManifest();
-        await sendToDevApi(PIXIVN_DEV_API_ASSETS_MANIFEST, manifest, "assets manifest");
-    } catch (error) {
-        console.warn("Error collecting assets manifest:", error);
     }
 
     if (canvas.isInitialized) {

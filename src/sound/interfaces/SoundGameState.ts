@@ -4,7 +4,10 @@ import type { SoundPlayOptions } from "@sound/interfaces/SoundOptions";
 import type { SoundFilterMemory } from "@sound/utils/filter-utility";
 
 export interface ExportedSound {
-    options: SoundOptions;
+    /**
+     * Options of a legacy save: `speed` and `muted` are the pre-v1.10.0 names of `playbackRate` and `mute`.
+     */
+    options: SoundOptions & { speed?: number; muted?: boolean };
     filters?: SoundFilterMemory[];
 }
 
