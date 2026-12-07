@@ -21,7 +21,7 @@ general app UI screens unrelated to a minigame (`pixi-vn-ui`).
 
 ## Core mental model
 
-- **A minigame renders on its own PixiJS layer, not on `canvas.gameLayer`.** `gameLayer` is the
+- **A minigame renders on its own PixiJS layer, not on `canvas.layers.gameLayer`.** `gameLayer` is the
   save-able narrative scene graph (backgrounds, characters — see `pixi-vn-canvas`); a minigame's
   moving pieces (snake segments, falling blocks, ...) are transient and don't belong there. Use
   `canvas.layers.add(name, new Container())` to get a separate, non-save-able layer for the minigame,
@@ -225,7 +225,7 @@ function MiniGame() {
 
 ## Gotchas
 
-- **Adding game content to `canvas.gameLayer` instead of a dedicated layer** makes it save-able and
+- **Adding game content to `canvas.layers.gameLayer` instead of a dedicated layer** makes it save-able and
   mixes it with narrative elements — use `canvas.layers.add` for the minigame instead (`pixi-vn-canvas`
   has the full `gameLayer` vs. layer distinction).
 - **An unstable `game`/`onExit` reference restarts the minigame on every render** — see the

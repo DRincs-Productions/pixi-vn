@@ -125,7 +125,7 @@ export default class Character
     );
   }
   set name(value: string | undefined) {
-    this.setStorageProperty<string>("name", value);
+    this.setStorageProperty("name", value);
   }
 
   private defaultSurname?: string;
@@ -133,7 +133,7 @@ export default class Character
     return this.getStorageProperty<string>("surname") || this.defaultSurname;
   }
   set surname(value: string | undefined) {
-    this.setStorageProperty<string>("surname", value);
+    this.setStorageProperty("surname", value);
   }
 
   private defaultAge?: number;
@@ -141,7 +141,7 @@ export default class Character
     return this.getStorageProperty<number>("age") || this.defaultAge;
   }
   set age(value: number | undefined) {
-    this.setStorageProperty<number>("age", value);
+    this.setStorageProperty("age", value);
   }
 
   // not stored

@@ -219,8 +219,8 @@ export default defineConfig({
 | `autoRegisterWorker` | Registers that worker automatically on page load, also in production builds. Requires `workerFilePath`. |
 
 Dev-server endpoints (`GET /__pixi-vn/characters`, `/labels`, `/assets/manifest`,
-`/canvas-options`) are described in `SKILL.md`. Their `POST` variants for characters, labels
-and the manifest are deprecated: use the options above instead.
+`/canvas-options`) are described in `SKILL.md`. The characters, labels and manifest endpoints are
+read-only (their `POST` variants were removed in v1.10.0): they serve what the options above provide.
 
 **Writing a plugin that integrates with it** (e.g. an ink compiler): the plugin exposes an `api` with
 `contentLoaded` (a promise resolved once content is loaded), `characters`, `onReload(cb)`,
@@ -229,8 +229,8 @@ source show up in the generated types and in `GET /__pixi-vn/labels`) and `setAs
 An app doesn't need any of this.
 
 `@drincs/pixi-vn/vite-listener` exports `setupPixivnViteData()`, a dev-only client function that POSTs
-the runtime assets manifest and canvas size to the dev server. Use it only as a fallback when the
-manifest can't be known in `vite.config.ts`; the templates use the `assetsManifest` option instead.
+the canvas size to the dev server (`GET /__pixi-vn/canvas-options`). The assets manifest always
+comes from the `assetsManifest` option (a value, or a function for a manifest computed later).
 
 ## Offloading work to a Web Worker: `Game.worker`
 

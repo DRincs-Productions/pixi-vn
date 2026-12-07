@@ -49,8 +49,7 @@ before that the options were `motion`'s (see `pixi-vn-migration`).
 
 ### Generic reveal/filter transitions: wipe, iris, split, flash, blur, pixelate, glitch, twist, warp, ripple, noiseDissolve, tv, pinch
 
-These are only exposed through the `transitions` namespace (no flat top-level export like the
-older `moveIn`/`showWithDissolve`), each as a matched `xIn`/`xOut` pair with the same
+Like every transition, these are only exposed through the `transitions` namespace, each as a matched `xIn`/`xOut` pair with the same
 `(alias, componentOrUrl?, props?, priority?)` / `(alias, props?, priority?)` shapes as above.
 They favor a handful of configurable options over narrative-specific variants — e.g. there's one
 `wipeIn`, not `wipeLeft`/`wipeRight`.

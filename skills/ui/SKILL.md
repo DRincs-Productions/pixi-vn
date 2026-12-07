@@ -110,7 +110,7 @@ export default function NextButton() {
 
 You can also build a UI screen directly out of PixiJS components (no HTML framework at all), or mix
 PixiJS components into an HTML-based UI. This uses a **PixiJS UI Layer** — a plain PixiJS
-`Container` attached directly to the PixiJS stage, outside the save-able `canvas.gameLayer` — via
+`Container` attached directly to the PixiJS stage, outside the save-able `canvas.layers.gameLayer` — via
 `canvas.layers.add`/`get`/`remove`. See **`pixijs.md`** in this skill folder for the full
 API, the differences from `gameLayer`, combining PixiJS and HTML layers, and recommended component
 libraries (PixiUI, PixiLayout).

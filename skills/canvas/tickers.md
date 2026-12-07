@@ -2,7 +2,7 @@
 
 Part of the `pixi-vn-canvas` skill — read `SKILL.md` first. This file covers **manual, low-level
 ticker management**: registering a continuous/looping `Ticker` yourself and controlling it directly.
-Reach for this only when `canvas.animate`, the transition helpers, or `shakeEffect` (covered in
+Reach for this only when `canvas.animate`, the transition helpers, or `effects.shakeEffect` (covered in
 `SKILL.md`) don't fit — e.g. an indefinitely-looping effect with no fixed duration, or fine-grained
 pause/resume/completion control over a specific running animation.
 
@@ -16,8 +16,7 @@ Ticker management lives on its own `tickers` object, imported from `@drincs/pixi
 import { tickers } from "@drincs/pixi-vn";
 ```
 
-`canvas.tickers` is a deprecated alias of the same object — use `tickers` directly in new code (see
-`pixi-vn-migration`, v1.9.3 → v1.9.4).
+The old `canvas.tickers` alias was removed in v1.10.0 — use `tickers` (see `pixi-vn-migration`).
 
 ## Registering a ticker
 
@@ -28,17 +27,26 @@ to an alias:
 tickers.add("alien", new RotateTicker({ speed: 0.2 }));
 ```
 
-## Sequencing tickers
+## Sequencing animations
 
-To chain multiple tickers one after another on the same alias, use `tickers.addSequence` with a
-plain array of `Ticker` instances — each step starts once the previous one completes:
+`tickers.addSequence` was removed in v1.10.0 (sequences saved by older versions are still restored).
+To play animations one after another:
 
-```ts
-tickers.addSequence("alien", [
-  new RotateTicker({ speed: 0.1, clockwise: true }, 2), // runs for 2 seconds
-  new RotateTicker({ speed: 0.2, clockwise: false }, 2),
-]);
-```
+- **Animating properties** (position, alpha, scale, rotation, ...): pass a sequence of segments to
+  `canvas.animate` (or `filters.animate` for filter properties) — it is saved and restored like any
+  other animation:
+
+  ```ts
+  canvas.animate("alien", [
+    [{ angle: 360 }, { duration: 2 }],
+    [{ angle: 0 }, { duration: 2 }],
+  ]);
+  ```
+
+- **Custom `Ticker` classes**: there is no built-in way to chain them. Either write one custom
+  ticker whose `fn` handles every phase (keep the phase state in its `args`, which is what gets
+  saved), or add the next ticker from your own step code (e.g. in the next narration step).
+  `canvas.animate` sequences only accept keyframes, not `Ticker` instances.
 
 ## Pausing, resuming, removing, and completion
 

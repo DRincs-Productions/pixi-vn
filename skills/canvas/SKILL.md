@@ -60,7 +60,7 @@ this skill is about the underlying rendering primitives.
   (built on [Anime.js](https://animejs.com) since v1.10.0, times in seconds) is the high-level way to animate numeric properties over time,
   and it is what all the built-in transition helpers use internally. Running tickers are managed
   through the separate **`tickers`** singleton (also from `@drincs/pixi-vn`, not a member of
-  `canvas` — the old `canvas.tickers` is a deprecated alias of it).
+  `canvas`; the old `canvas.tickers` alias was removed in v1.10.0).
 
 ## Showing and removing an image
 
@@ -187,7 +187,7 @@ Docs: [canvas-transition](https://pixi-vn.com/start/canvas-transition),
 `canvas.animate` and the transition helpers above already use tickers internally — most tasks never
 need to touch the ticker API directly. For a genuinely continuous/looping custom effect (no fixed
 duration) or manual pause/resume/completion control over a running animation, see **`tickers.md`**
-in this same skill folder (registering a `Ticker`, `tickers.addSequence`,
+in this same skill folder (registering a `Ticker`, chaining custom tickers,
 `tickers.pause`/`resume`/`remove`, `tickers.completeOnStepEnd`). Docs:
 [pixi-vn.com/start/canvas-tickers](https://pixi-vn.com/start/canvas-tickers).
 
@@ -307,7 +307,7 @@ save-file thumbnails, and how to build a UI purely out of PixiJS components, is 
   the others; check `element.positionType` / `element.positionInfo` if you need to know which mode
   is active.
 - **`CANVAS_APP_GAME_LAYER_ALIAS` (`"__game_layer__"`) is reserved** — `canvas.add`, `remove`, and
-  `addLayer` will refuse to use that alias.
+  `canvas.layers.add` will refuse to use that alias.
 - `canvas.pause()`/`canvas.resume()` stop/restart rendering and tickers for the whole game layer
   (e.g. when opening a menu) — remember to call `resume()` or elements will appear frozen.
   `pause()` also *suspends* the `AnimatedSprite`s and videos (`VideoSprite`) of the game layer (nested
@@ -330,4 +330,4 @@ save-file thumbnails, and how to build a UI purely out of PixiJS components, is 
 - pixi-vn-narration: dialogue/step flow, and how canvas transitions integrate with `completeOnContinue`.
 - pixi-vn-storage: how canvas element state (by alias) is saved and restored across game saves.
 - pixi-vn-saves: loading saves after a game update that removed or renamed a component, ticker or filter.
-- pixi-vn-ui: building/mounting UI layers (HTML or PixiJS) on top of the canvas — `addLayer`, `addHtmlLayer`, and building UI screens with PixiJS components.
+- pixi-vn-ui: building/mounting UI layers (HTML or PixiJS) on top of the canvas — `canvas.layers`, `canvas.htmlLayers`, and building UI screens with PixiJS components.
