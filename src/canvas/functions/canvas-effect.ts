@@ -28,17 +28,6 @@ import type { Filter, UPDATE_PRIORITY } from "@drincs/pixi-vn/pixi.js";
 import { logger } from "@utils/log-utility";
 
 /**
- * @deprecated Use `effects.shakeEffect` instead.
- */
-export async function shakeEffect(
-    alias: string,
-    options: ShakeEffectProps = {},
-    priority?: UPDATE_PRIORITY,
-): Promise<string[] | undefined> {
-    return effects.shakeEffect(alias, options, priority);
-}
-
-/**
  * Maps the `direction` shorthand shared by {@link BounceEffectProps}/{@link HopEffectProps} to the
  * axis it displaces along, and the sign of that displacement.
  */

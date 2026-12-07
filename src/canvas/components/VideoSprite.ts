@@ -2,7 +2,7 @@ import { EventSuppressor } from "@canvas/components/EventSuppressor";
 import ImageSprite, { setMemoryImageSprite } from "@canvas/components/ImageSprite";
 import type { ListenerEventArgs, ListenerEventName } from "@canvas/components/ListenerExtension";
 import RegisteredCanvasComponents from "@canvas/decorators/canvas-element-decorator";
-import type { showWithDissolve } from "@canvas/functions/canvas-transition";
+import type { transitions } from "@canvas/functions/canvas-transition";
 import type { addVideo } from "@canvas/functions/video-utility";
 import type AssetMemory from "@canvas/interfaces/AssetMemory";
 import type { VideoSpriteOptions } from "@canvas/interfaces/canvas-options";
@@ -47,7 +47,7 @@ function detachVideoEndedListener(sprite: VideoSprite) {
  * This class is a extension of the {@link ImageSprite} class, it has the same properties and methods,
  * but it has some features that make video management easier.
  * You need to use {@link load} to show the video in the canvas.
- * This class is used for functions like {@link addVideo} and {@link showWithDissolve}.
+ * This class is used for functions like {@link addVideo} and {@link transitions.showWithDissolve}.
  *
  * Listen to the `"ended"` event (see {@link VideoSpriteEventType}) with a handler registered with
  * `eventDecorator`, so it is saved:

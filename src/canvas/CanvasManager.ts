@@ -36,13 +36,9 @@ import type {
 import { default as PIXI } from "@drincs/pixi-vn/pixi.js";
 import {
     RegisteredTickers,
-    removeTicker as removeTickerFromTickers,
     runTickersSequence,
     tickers,
     TickersManagerStatic,
-    type Ticker,
-    type TickerArgs,
-    type TickersInterface,
 } from "@drincs/pixi-vn/tickers";
 import type { Devtools } from "@pixi/devtools";
 import { createExportableElement } from "@utils/export-utility";
@@ -60,9 +56,6 @@ export default class CanvasManager implements CanvasManagerInterface {
 
     get app() {
         return CanvasManagerStatic.app;
-    }
-    get gameLayer() {
-        return CanvasManagerStatic.gameLayer;
     }
     get isInitialized() {
         return CanvasManagerStatic._isInitialized;
@@ -189,10 +182,10 @@ export default class CanvasManager implements CanvasManagerInterface {
 
         if (zIndex !== undefined) {
             canvasComponent.label = alias;
-            this.gameLayer.addChildAt(canvasComponent, zIndex);
+            CanvasManagerStatic.gameLayer.addChildAt(canvasComponent, zIndex);
         } else {
             canvasComponent.label = alias;
-            this.gameLayer.addChild(canvasComponent);
+            CanvasManagerStatic.gameLayer.addChild(canvasComponent);
         }
     }
     public remove(
@@ -214,27 +207,27 @@ export default class CanvasManager implements CanvasManagerInterface {
             alias = [alias];
         }
         alias.forEach((alias) => {
-            this.gameLayer.getChildrenByLabel(alias).forEach((canvasComponent) => {
-                this.gameLayer.removeChild(canvasComponent);
+            CanvasManagerStatic.gameLayer.getChildrenByLabel(alias).forEach((canvasComponent) => {
+                CanvasManagerStatic.gameLayer.removeChild(canvasComponent);
                 !ignoreTickers && tickers.unlinkComponent(alias);
             });
         });
     }
     public find<T extends CanvasBaseInterface<any>>(alias: string): T | undefined {
         if (alias === CANVAS_APP_GAME_LAYER_ALIAS) {
-            return this.gameLayer as T;
+            return CanvasManagerStatic.gameLayer as T;
         }
-        const canvasComponent = this.gameLayer.getChildByLabel(alias);
+        const canvasComponent = CanvasManagerStatic.gameLayer.getChildByLabel(alias);
         if (canvasComponent) {
             return canvasComponent as T;
         }
         return undefined;
     }
     public canvasElementIsOnCanvas<T extends PixiContainer>(pixiElement: T) {
-        return this.gameLayer.children.includes(pixiElement);
+        return CanvasManagerStatic.gameLayer.children.includes(pixiElement);
     }
     public removeAll() {
-        this.gameLayer.removeChildren();
+        CanvasManagerStatic.gameLayer.removeChildren();
     }
     public editAlias(
         oldAlias: string,
@@ -254,130 +247,14 @@ export default class CanvasManager implements CanvasManagerInterface {
         !options.ignoreTickers && tickers.transfer(oldAlias, newAlias, "move");
     }
 
-    /** Edit Tickers Methods */
-
-    /**
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    public get currentTickers() {
-        return this.tickers.currentTickers;
-    }
-    /**
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    public get currentTickersSteps() {
-        return this.tickers.currentTickersSteps;
-    }
-    /**
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    findTicker<TArgs extends TickerArgs>(tickerId: string): Ticker<TArgs> | undefined {
-        return tickers.find<TArgs>(tickerId);
-    }
-    /**
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    addTicker<TArgs extends TickerArgs>(
-        canvasElementAlias: string | string[],
-        ticker: Ticker<TArgs>,
-    ) {
-        return tickers.add(canvasElementAlias, ticker);
-    }
-    /**
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    addTickersSequence(alias: string, steps: Ticker<any>[], currentStepNumber = 0) {
-        return tickers.addSequence(alias, steps, currentStepNumber);
-    }
-    /**
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    public onTickerComplete(
-        tickerId: string,
-        options: {
-            aliasToRemoveAfter: string[];
-            tickerAliasToResume: string[];
-            tickerIdToResume: string[];
-            ignoreTickerSteps?: boolean;
-            stopTicker?: boolean;
-        },
-    ) {
-        return tickers.onComplete(tickerId, options);
-    }
-    /**
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    public unlinkComponentFromTicker(
-        alias: string | string[],
-        ticker?:
-            | { new (args: any, duration?: number, priority?: UPDATE_PRIORITY): Ticker<any> }
-            | string,
-    ) {
-        return tickers.unlinkComponent(
-            alias,
-            ticker as { new (): Ticker<any> } | string | undefined,
-        );
-    }
-    /**
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    public removeAllTickers() {
-        return tickers.removeAll();
-    }
-    /**
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    removeTicker(
-        tickerId: string | string[],
-        options: {
-            stopTicker?: boolean;
-        } = { stopTicker: true },
-    ) {
-        return removeTickerFromTickers(tickerId, options);
-    }
-    /**
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    pauseTicker(
-        filters:
-            | {
-                  canvasAlias: string;
-                  tickerIdsExcluded?: string[];
-              }
-            | {
-                  id: string | string[];
-              },
-    ) {
-        return tickers.pause(filters);
-    }
-    /**
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    resumeTicker(
-        filters:
-            | {
-                  canvasAlias: string;
-              }
-            | {
-                  id: string | string[];
-              },
-    ) {
-        return tickers.resume(filters);
-    }
-    /**
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    isTickerPaused(_alias: string, _tickerId?: string): boolean {
-        return tickers.isPaused(_alias, _tickerId);
-    }
     pause() {
-        if (this.gameLayer.renderable === false) {
+        if (CanvasManagerStatic.gameLayer.renderable === false) {
             return;
         }
-        this.gameLayer.renderable = false;
+        CanvasManagerStatic.gameLayer.renderable = false;
         this.pauseTickersInternal();
         this.releaseMediaSuspension();
-        this.suspendMedia(this.gameLayer);
+        this.suspendMedia(CanvasManagerStatic.gameLayer);
     }
     private pauseTickersInternal() {
         this.tickersPausedByGameLayerRender = tickers.pause({
@@ -448,17 +325,17 @@ export default class CanvasManager implements CanvasManagerInterface {
     }
     private isInGameLayer(element: PixiContainer) {
         for (let parent = element.parent; parent; parent = parent.parent) {
-            if (parent === this.gameLayer) {
+            if (parent === CanvasManagerStatic.gameLayer) {
                 return true;
             }
         }
         return false;
     }
     resume() {
-        if (this.gameLayer.renderable === true) {
+        if (CanvasManagerStatic.gameLayer.renderable === true) {
             return;
         }
-        this.gameLayer.renderable = true;
+        CanvasManagerStatic.gameLayer.renderable = true;
         this.resumeTickersInternal();
         this.pixiAnimatedSpritesStoppedByGameLayerRender.forEach((sprite) => {
             if (!sprite.destroyed && this.isInGameLayer(sprite)) {
@@ -486,40 +363,6 @@ export default class CanvasManager implements CanvasManagerInterface {
             });
         });
     }
-    /**
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    transferTickers(oldAlias: string, newAlias: string, mode: "move" | "duplicate" = "move") {
-        return tickers.transfer(oldAlias, newAlias, mode);
-    }
-    /**
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    completeTickerOnStepEnd(step: {
-        /**
-         * The id of the step.
-         */
-        id: string;
-        /**
-         * If is a sequence of tickers, the alias of the sequence of tickers.
-         */
-        alias?: string;
-    }) {
-        return tickers.completeOnStepEnd(step);
-    }
-    /**
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    async forceCompletionOfTicker(id: string, alias?: string) {
-        return tickers.forceCompletion(id, alias);
-    }
-
-    /**
-     * Namespace for operations on canvas tickers.
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    public readonly tickers: TickersInterface = tickers;
-
     animate<T extends CanvasBaseInterface<any>>(
         components: T | string | (string | T)[],
         keyframes: Keyframes<T>,
@@ -577,29 +420,6 @@ export default class CanvasManager implements CanvasManagerInterface {
         return CanvasManagerStatic.getHtmlLayer(id);
     }
 
-    addLayer(label: string, layer: PixiContainer) {
-        return this.addLayerInternal(label, layer);
-    }
-    getLayer(label: string) {
-        return this.getLayerInternal(label);
-    }
-    removeLayer(label: string) {
-        return this.removeLayerInternal(label);
-    }
-    addHtmlLayer(
-        id: string,
-        element: HTMLElement,
-        style?: Partial<Pick<CSSStyleDeclaration, "position" | "pointerEvents" | "userSelect">>,
-    ) {
-        return this.addHtmlLayerInternal(id, element, style);
-    }
-    removeHtmlLayer(id: string) {
-        return this.removeHtmlLayerInternal(id);
-    }
-    getHtmlLayer(id: string): HTMLElement | undefined {
-        return this.getHtmlLayerInternal(id);
-    }
-
     public readonly layers: CanvasLayersInterface = {
         get gameLayer() {
             return CanvasManagerStatic.gameLayer;
@@ -619,14 +439,14 @@ export default class CanvasManager implements CanvasManagerInterface {
 
     async extractImage() {
         // Only the rendering is needed: the paused tickers, animations and videos are left untouched
-        const wasPaused = this.gameLayer.renderable === false;
-        this.gameLayer.renderable = true;
+        const wasPaused = CanvasManagerStatic.gameLayer.renderable === false;
+        CanvasManagerStatic.gameLayer.renderable = true;
         let imagePromise: Promise<ImageLike>;
         try {
             imagePromise = this.app.renderer.extract.image(this.app.stage);
         } finally {
             if (wasPaused) {
-                this.gameLayer.renderable = false;
+                CanvasManagerStatic.gameLayer.renderable = false;
             }
         }
         const image = await imagePromise;
@@ -646,7 +466,7 @@ export default class CanvasManager implements CanvasManagerInterface {
     public export(): CanvasGameState {
         // The paused tickers are saved as running. The animations and videos already save their
         // requested playback state (`AnimatedSprite.playing`, `VideoSprite` `paused`), not the suspension.
-        const shouldRePause = this.gameLayer.renderable === false;
+        const shouldRePause = CanvasManagerStatic.gameLayer.renderable === false;
         if (shouldRePause) {
             this.resumeTickersInternal();
         }
@@ -667,7 +487,7 @@ export default class CanvasManager implements CanvasManagerInterface {
                 elements: createExportableElement(currentElements),
                 // The system pause (`renderable: false`) is not part of the game state
                 stage: createExportableElement({
-                    ...getMemoryContainer(this.gameLayer),
+                    ...getMemoryContainer(CanvasManagerStatic.gameLayer),
                     ...(shouldRePause && { renderable: true }),
                 }),
                 elementAliasesOrder: createExportableElement(
@@ -710,7 +530,7 @@ export default class CanvasManager implements CanvasManagerInterface {
                 return;
             }
             if (Object.hasOwn(data, "stage") && Object.hasOwn(data, "stage")) {
-                setMemoryContainer(this.gameLayer, (data as CanvasGameState).stage, {
+                setMemoryContainer(CanvasManagerStatic.gameLayer, (data as CanvasGameState).stage, {
                     ignoreScale: true,
                 });
             } else {

@@ -69,131 +69,6 @@ type TComponent =
           options: ImageContainerOptions;
       };
 
-/**
- * @deprecated Use `transitions.showWithDissolve` instead.
- */
-export async function showWithDissolve(
-    alias: string,
-    component?: TComponent,
-    props: ShowWithDissolveTransitionProps = {},
-    priority?: UPDATE_PRIORITY,
-): Promise<string[] | undefined> {
-    return transitions.showWithDissolve(alias, component, props, priority);
-}
-
-/**
- * @deprecated Use `transitions.removeWithDissolve` instead.
- */
-export function removeWithDissolve(
-    alias: string,
-    props: ShowWithDissolveTransitionProps = {},
-    priority?: UPDATE_PRIORITY,
-): string[] | undefined {
-    return transitions.removeWithDissolve(alias, props, priority);
-}
-
-/**
- * @deprecated Use `transitions.showWithFade` instead.
- */
-export async function showWithFade(
-    alias: string,
-    component?: TComponent,
-    props: ShowWithFadeTransitionProps = {},
-    priority?: UPDATE_PRIORITY,
-): Promise<string[] | undefined> {
-    return transitions.showWithFade(alias, component, props, priority);
-}
-
-/**
- * @deprecated Use `transitions.removeWithFade` instead.
- */
-export function removeWithFade(
-    alias: string,
-    props: ShowWithFadeTransitionProps = {},
-    priority?: UPDATE_PRIORITY,
-): string[] | undefined {
-    return transitions.removeWithFade(alias, props, priority);
-}
-
-/**
- * @deprecated Use `transitions.moveIn` instead.
- */
-export async function moveIn(
-    alias: string,
-    component?: TComponent,
-    props: MoveInOutProps & {
-        /**
-         * @deprecated Use `animateOldComponentOut` instead.
-         */
-        removeOldComponentWithMoveOut?: boolean;
-    } = {},
-    priority?: UPDATE_PRIORITY,
-): Promise<string[] | undefined> {
-    return transitions.moveIn(alias, component, props, priority);
-}
-
-/**
- * @deprecated Use `transitions.moveOut` instead.
- */
-export function moveOut(
-    alias: string,
-    props: MoveInOutProps = {},
-    priority?: UPDATE_PRIORITY,
-): string[] | undefined {
-    return transitions.moveOut(alias, props, priority);
-}
-
-/**
- * @deprecated Use `transitions.zoomIn` instead.
- */
-export async function zoomIn(
-    alias: string,
-    component?: TComponent,
-    props: ZoomInOutProps & {
-        /**
-         * @deprecated Use `animateOldComponentOut` instead.
-         */
-        removeOldComponentWithZoomOut?: boolean;
-    } = {},
-    priority?: UPDATE_PRIORITY,
-): Promise<string[] | undefined> {
-    return transitions.zoomIn(alias, component, props, priority);
-}
-
-/**
- * @deprecated Use `transitions.zoomOut` instead.
- */
-export function zoomOut(
-    alias: string,
-    props: ZoomInOutProps = {},
-    priority?: UPDATE_PRIORITY,
-): string[] | undefined {
-    return transitions.zoomOut(alias, props, priority);
-}
-
-/**
- * @deprecated Use `transitions.pushIn` instead.
- */
-export async function pushIn(
-    alias: string,
-    component?: TComponent,
-    props: PushInOutProps = {},
-    priority?: UPDATE_PRIORITY,
-): Promise<string[] | undefined> {
-    return transitions.pushIn(alias, component, props, priority);
-}
-
-/**
- * @deprecated Use `transitions.pushOut` instead.
- */
-export function pushOut(
-    alias: string,
-    props: PushInOutProps = { direction: "right" },
-    priority?: UPDATE_PRIORITY,
-): string[] | undefined {
-    return transitions.pushOut(alias, props, priority);
-}
-
 export namespace transitions {
     function mapDestination(destination: {
         type?: "pixel" | "percentage" | "align";
@@ -756,12 +631,7 @@ export namespace transitions {
     export async function moveIn(
         alias: string,
         component?: TComponent,
-        props: MoveInOutProps & {
-            /**
-             * @deprecated Use `animateOldComponentOut` instead.
-             */
-            removeOldComponentWithMoveOut?: boolean;
-        } = {},
+        props: MoveInOutProps = {},
         priority?: UPDATE_PRIORITY,
     ): Promise<string[] | undefined> {
         let {
@@ -769,8 +639,7 @@ export namespace transitions {
             completeOnContinue = true,
             tickerIdToResume = [],
             aliasToRemoveAfter = [],
-            removeOldComponentWithMoveOut,
-            animateOldComponentOut = removeOldComponentWithMoveOut ?? false,
+            animateOldComponentOut = false,
             motionBlur,
             ...options
         } = props;
@@ -966,12 +835,7 @@ export namespace transitions {
     export async function zoomIn(
         alias: string,
         component?: TComponent,
-        props: ZoomInOutProps & {
-            /**
-             * @deprecated Use `animateOldComponentOut` instead.
-             */
-            removeOldComponentWithZoomOut?: boolean;
-        } = {},
+        props: ZoomInOutProps = {},
         priority?: UPDATE_PRIORITY,
     ): Promise<string[] | undefined> {
         let {
@@ -979,8 +843,7 @@ export namespace transitions {
             completeOnContinue = true,
             tickerIdToResume = [],
             aliasToRemoveAfter = [],
-            removeOldComponentWithZoomOut,
-            animateOldComponentOut = removeOldComponentWithZoomOut ?? false,
+            animateOldComponentOut = false,
             ...options
         } = props;
         const res: string[] = [];

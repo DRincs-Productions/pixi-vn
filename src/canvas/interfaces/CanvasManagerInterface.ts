@@ -13,15 +13,7 @@ import type {
     Rectangle,
     UPDATE_PRIORITY,
 } from "@drincs/pixi-vn/pixi.js";
-import type {
-    Ticker,
-    TickerArgs,
-    TickerInfo,
-    TickersInterface,
-    TickersSequence,
-} from "@drincs/pixi-vn/tickers";
 import type { Devtools } from "@pixi/devtools";
-import type Layer from "../components/Layer";
 import type { CanvasBaseInterface } from "./CanvasBaseInterface";
 import type CanvasGameState from "./CanvasGameState";
 import type CanvasHtmlLayersInterface from "./CanvasHtmlLayersInterface";
@@ -34,11 +26,6 @@ export default interface CanvasManagerInterface {
      * It not recommended to use this property directly.
      */
     readonly app: Application;
-    /**
-     * The PIXI Container that contains all the canvas elements.
-     * @deprecated Use {@link layers}.gameLayer instead.
-     */
-    readonly gameLayer: PixiContainer;
     /**
      * If the manager is initialized.
      */
@@ -117,14 +104,6 @@ export default interface CanvasManagerInterface {
         },
     ): Promise<void>;
 
-    /**
-     * Transfer the tickers from an old alias to a new alias.
-     * @param oldAlias Old alias
-     * @param newAlias New alias
-     * @param mode If "move", the old alias will be removed from the ticker. If "duplicate", the old alias will be kept in the ticker.
-     * @deprecated Use `tickers.transfer` from `@drincs/pixi-vn` instead.
-     */
-    transferTickers(oldAlias: string, newAlias: string, mode?: "move" | "duplicate"): void;
     /**
      * Add a canvas element to the canvas.
      * If there is a canvas element with the same alias, all "style", zIndex, and {@link TickerBase} will be transferred to the new canvas element,
@@ -214,149 +193,6 @@ export default interface CanvasManagerInterface {
         },
     ): void;
 
-    /** Edit Tickers Methods */
-
-    /**
-     * Currently tickers that are running.
-     * @deprecated Use `tickers.currentTickers` from `@drincs/pixi-vn` instead.
-     */
-    readonly currentTickers: Map<string, TickerInfo<any>>;
-    /**
-     * The steps of the tickers
-     * @deprecated Use `tickers.currentTickersSteps` from `@drincs/pixi-vn` instead.
-     */
-    readonly currentTickersSteps: Map<string, Map<string, TickersSequence>>;
-    /**
-     * Find a ticker by its id.
-     * @param tickerId The id of the ticker to be found.
-     * @param args The args of the ticker.
-     * @returns The ticker if found, undefined otherwise.
-     * @deprecated Use `tickers.find` from `@drincs/pixi-vn` instead.
-     */
-    findTicker<TArgs extends TickerArgs>(tickerId: string, args?: TArgs): Ticker<TArgs> | undefined;
-    /**
-     * Run a ticker. You can run multiple addTicker with the same alias and different tickerClasses.
-     * If you run a ticker with the same alias and tickerClass, the old ticker will be removed.
-     * If already exists a sequence of tickers with the same alias, it will be removed.
-     * @param canvasElementAlias The alias of the canvas element that will use the ticker.
-     * @param ticker The ticker class to be run.
-     * @returns The id of the ticker that was added.
-     * @example
-     * ```ts
-     * canvas.addTicker("alien", new RotateTicker({ speed: 0.2 }))
-     * ```
-     * @deprecated Use `tickers.add` from `@drincs/pixi-vn` instead.
-     */
-    addTicker<TArgs extends TickerArgs>(
-        canvasElementAlias: string | string[],
-        ticker: Ticker<TArgs>,
-    ): string | undefined;
-    /**
-     * Run a sequence of tickers.
-     * @param alias The alias of canvas element that will use the tickers.
-     * @param steps The steps of the tickers.
-     * @param currentStepNumber The current step number. It is used to continue the sequence of tickers.
-     * @returns The id of tickers.
-     * @example
-     * ```ts
-     * canvas.addTickersSequence("alien", [
-     *     new RotateTicker({ speed: 0.1, clockwise: true }, 2), // 2 seconds
-     *     new RotateTicker({ speed: 0.2, clockwise: false }, 2),
-     * ])
-     * ```
-     * @deprecated Use `tickers.addSequence` from `@drincs/pixi-vn` instead.
-     */
-    addTickersSequence(
-        alias: string,
-        steps: Ticker<any>[],
-        currentStepNumber?: number,
-    ): string | undefined;
-    /**
-     * Remove a connection between a canvas element and a ticker.
-     * And remove the ticker if there is no canvas element connected to it.
-     * @param alias The alias of the canvas element that will use the ticker.
-     * @param ticker The ticker class to be removed.
-     * @example
-     * ```ts
-     * canvas.unlinkComponentFromTicker("alien", RotateTicker)
-     * ```
-     * @deprecated Use `tickers.unlinkComponent` from `@drincs/pixi-vn` instead.
-     */
-    unlinkComponentFromTicker(
-        alias: string | string[],
-        ticker?: { new (): Ticker<any> } | string,
-    ): void;
-    /**
-     * Remove all tickers from the canvas.
-     * @deprecated Use `tickers.removeAll` from `@drincs/pixi-vn` instead.
-     */
-    removeAllTickers(): void;
-    /**
-     * Remove a ticker by the id.
-     * @param tickerId The id or an array of ids of the ticker to be removed.
-     * @deprecated Use `tickers.remove` from `@drincs/pixi-vn` instead.
-     */
-    removeTicker(tickerId: string | string[]): void;
-    /**
-     * Pause a ticker. If a paused ticker have a time to be removed, it will be removed after the time.
-     * @param filters The filters to pause the ticker.
-     * @returns The ids of the paused tickers.
-     * @deprecated Use `tickers.pause` from `@drincs/pixi-vn` instead.
-     */
-    pauseTicker(
-        filters:
-            | {
-                  /**
-                   * The alias of the canvas element that will use the ticker.
-                   * Will pause all tickers that are connected to this canvas element.
-                   */
-                  canvasAlias: string;
-                  /**
-                   * Ticker ids excluded from the pause. If not provided, all tickers will be paused.
-                   */
-                  tickerIdsExcluded?: string[];
-              }
-            | {
-                  /**
-                   * The id of the ticker to be paused. If provided, only this ticker will be paused.
-                   */
-                  id: string | string[];
-              },
-    ): string[];
-    /**
-     * Resume a ticker.
-     * @param filters The filters to resume the ticker.
-     * @deprecated Use `tickers.resume` from `@drincs/pixi-vn` instead.
-     */
-    resumeTicker(
-        filters:
-            | {
-                  /**
-                   * The alias of the canvas element that will use the ticker.
-                   * Will resume all tickers that are connected to this canvas element.
-                   */
-                  canvasAlias: string;
-              }
-            | {
-                  /**
-                   * The id of the ticker to be resumed. If provided, only this ticker will be resumed.
-                   */
-                  id: string | string[];
-              },
-    ): void;
-    /**
-     * @deprecated Use `tickers.isPaused` from `@drincs/pixi-vn` instead.
-     * Check if a ticker is paused.
-     * @param alias The alias of the canvas element that will use the ticker.
-     * @param tickerId The ticker that will be checked.
-     * @returns If the ticker is paused.
-     */
-    isTickerPaused(alias: string, tickerId?: string): boolean;
-    /**
-     * Namespace for operations on canvas tickers.
-     * @deprecated Use the top-level `tickers` module (`@drincs/pixi-vn`) instead.
-     */
-    readonly tickers: TickersInterface;
     /**
      * Pause the rendering of gameLayer, pause currently running tickers and suspend the
      * `AnimatedSprite`s and videos inside gameLayer (including nested containers).
@@ -381,30 +217,6 @@ export default interface CanvasManagerInterface {
      * again only if a sprite that showed it is still in gameLayer, not destroyed and still showing it.
      */
     resume(): void;
-    /**
-     * Add a ticker that must be completed before the next step.
-     * This method is used for example into a transition between scenes.
-     * @param step The step that the ticker must be completed before the next step.
-     * @deprecated Use `tickers.completeOnStepEnd` from `@drincs/pixi-vn` instead.
-     */
-    completeTickerOnStepEnd(step: {
-        /**
-         * The id of the step.
-         */
-        id: string;
-        /**
-         * If is a sequence of tickers, the alias of the sequence of tickers.
-         */
-        alias?: string;
-    }): void;
-    /**
-     * This method force the completion of the tickers that are running.
-     * This funcions is called in the next step.
-     * @param id The id of the ticker. If the alias provided, the id is the id of the sequence of tickers.
-     * @param alias The alias of the sequence of tickers.
-     * @deprecated Use `tickers.forceCompletion` from `@drincs/pixi-vn` instead.
-     */
-    forceCompletionOfTicker(id: string, alias?: string): Promise<void>;
     /**
      * Animate a Pixi’VN component or components with [Anime.js](https://animejs.com/documentation/animation).
      * The Anime.js engine is driven by a PixiJS ticker by default (see the `animationDriver` option of `Game.init`).
@@ -463,79 +275,6 @@ export default interface CanvasManagerInterface {
     /* Layers Methods */
 
     /**
-     * Add a layer to the canvas.
-     * @param label The label of the layer.
-     * @param layer The layer to be added.
-     * @returns The layer.
-     * @example
-     * ```ts
-     * const uiLayer = new Container();
-     * canvas.addLayer("ui", uiLayer);
-     * ```
-     * @deprecated Use {@link layers}.add instead.
-     */
-    addLayer(label: string, layer: PixiContainer): Layer | undefined;
-    /**
-     * Get a layer from the canvas.
-     * @param label The label of the layer.
-     * @returns The layer.
-     * @example
-     * ```ts
-     * const uiLayer = canvas.getLayer("ui");
-     * ```
-     * @deprecated Use {@link layers}.get instead.
-     */
-    getLayer(label: string): Layer | null;
-    /**
-     * Remove a layer from the canvas.
-     * @param label The label of the layer to be removed.
-     * @example
-     * ```ts
-     * canvas.removeLayer("ui");
-     * ```
-     * @deprecated Use {@link layers}.remove instead.
-     */
-    removeLayer(label: string): void;
-    /**
-     * Add a HTML layer to the canvas.
-     * @param id The id of the layer.
-     * @param element The html element to be added.
-     * @param style The style of the layer. @default { position: "absolute", pointerEvents: "none", userSelect: "none" }.
-     * @example
-     * ```tsx
-     * const root = document.getElementById('root')
-     * if (!root) {
-     *     throw new Error('root element not found')
-     * }
-     * const htmlLayer = canvas.addHtmlLayer("ui", root, {
-     *    position: "absolute",
-     *    pointerEvents: "none"
-     * })
-     * const reactRoot = createRoot(htmlLayer)
-     * reactRoot.render(
-     *     <App />
-     * )
-     * ```
-     * @deprecated Use {@link htmlLayers}.add instead.
-     */
-    addHtmlLayer(
-        id: string,
-        element: HTMLElement,
-        style?: Partial<Pick<CSSStyleDeclaration, "position" | "pointerEvents" | "userSelect">>,
-    ): HTMLDivElement;
-    /**
-     * Get a HTML layer from the canvas.
-     * @param id The id of the layer to be removed.
-     * @deprecated Use {@link htmlLayers}.remove instead.
-     */
-    removeHtmlLayer(id: string): void;
-    /**
-     * Get a HTML layer from the canvas.
-     * @param id The id of the layer.
-     * @deprecated Use {@link htmlLayers}.get instead.
-     */
-    getHtmlLayer(id: string): HTMLElement | undefined;
-    /**
      * Namespace for operations on canvas layers.
      */
     readonly layers: CanvasLayersInterface;
@@ -569,17 +308,4 @@ export default interface CanvasManagerInterface {
      * @param data The object.
      */
     restore(data: object): Promise<void>;
-    /**
-     * @deprecated Use `tickers.onComplete` from `@drincs/pixi-vn` instead.
-     */
-    onTickerComplete(
-        tickerId: string,
-        options: {
-            aliasToRemoveAfter: string[];
-            tickerAliasToResume: string[];
-            tickerIdToResume: string[];
-            ignoreTickerSteps?: boolean;
-            stopTicker?: boolean;
-        },
-    ): void;
 }

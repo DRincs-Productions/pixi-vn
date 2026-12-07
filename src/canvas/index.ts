@@ -47,21 +47,9 @@ export {
     setMemoryContainer,
 } from "./decorators/canvas-element-decorator";
 export { eventDecorator, default as RegisteredEvents } from "./decorators/event-decorator";
-export { effects, shakeEffect } from "./functions/canvas-effect";
+export { effects } from "./functions/canvas-effect";
 export { CanvasPropertyUtility } from "./functions/canvas-property-utility";
-export {
-    moveIn,
-    moveOut,
-    pushIn,
-    pushOut,
-    removeWithDissolve,
-    removeWithFade,
-    showWithDissolve,
-    showWithFade,
-    transitions,
-    zoomIn,
-    zoomOut,
-} from "./functions/canvas-transition";
+export { transitions } from "./functions/canvas-transition";
 export { drawCanvasErrorHandler } from "./functions/error-handler";
 export { addImageCointainer, showImageContainer } from "./functions/image-container-utility";
 export { addAnimatedSprite, showAnimatedSprite } from "./functions/animated-sprite-utility";
@@ -93,8 +81,6 @@ export type { default as CanvasGameState } from "./interfaces/CanvasGameState";
 export type { default as CanvasHtmlLayersInterface } from "./interfaces/CanvasHtmlLayersInterface";
 export type { default as CanvasLayersInterface } from "./interfaces/CanvasLayersInterface";
 export type { default as CanvasManagerInterface } from "./interfaces/CanvasManagerInterface";
-/** @deprecated Use `TickersInterface` from `@drincs/pixi-vn` instead. */
-export type { TickersInterface as CanvasTickersInterface } from "@drincs/pixi-vn/tickers";
 export type {
     BlurPulseEffectProps,
     BounceEffectProps,

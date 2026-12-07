@@ -1,6 +1,6 @@
 import Sprite, { setMemorySprite } from "@canvas/components/Sprite";
 import { default as RegisteredCanvasComponents } from "@canvas/decorators/canvas-element-decorator";
-import { showWithDissolve } from "@canvas/functions/canvas-transition";
+import type { transitions } from "@canvas/functions/canvas-transition";
 import { addImage } from "@canvas/functions/image-utility";
 import { getTexture } from "@canvas/functions/texture-utility";
 import type AssetMemory from "@canvas/interfaces/AssetMemory";
@@ -17,7 +17,7 @@ import { logger } from "@utils/log-utility";
  * This class is a extension of the {@link Sprite} class, it has the same properties and methods,
  * but it has some features that make texture management easier.
  * You need to use {@link load} to show the image in the canvas.
- * This class is used for functions like {@link addImage} and {@link showWithDissolve}.
+ * This class is used for functions like {@link addImage} and {@link transitions.showWithDissolve}.
  * @example
  * ```ts
  * Assets.add({ alias: "eggHead", src: "https://pixijs.com/assets/eggHead.png" });
