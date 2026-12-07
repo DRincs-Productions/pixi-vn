@@ -21,5 +21,3 @@ dist-ssr
 *.sln
 *.sw?
 doc
-playground/build
-bun.lock

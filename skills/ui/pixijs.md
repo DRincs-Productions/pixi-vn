@@ -37,14 +37,26 @@ Compared to `canvas.layers.gameLayer`, a PixiJS UI Layer:
   data").
 - **Has better performance** — Pixi'VN does no save/restore bookkeeping on it.
 - **Can't use Pixi'VN-specific features** (aliases, `canvas.animate`'s save-tracked state,
-  transition helpers) — for animating raw PixiJS UI, the docs recommend importing `animate` from
-  `@drincs/pixi-vn/motion` directly instead of `canvas.animate`, since it skips that bookkeeping and
-  is cheaper (see `pixi-vn-canvas`).
+  transition helpers). To animate raw PixiJS UI without save-state bookkeeping, import
+  `animate` or `timeline` from `@drincs/pixi-vn/animejs`. If `motion` is installed, you can
+  also use either helper from [`@drincs/pixi-vn/motion`](#animating-ui-with-motion).
 - **Accepts any PixiJS-compatible component** — being a plain `Container`, anything that works with
   raw PixiJS works here, including third-party PixiJS UI component libraries.
 
 `canvas.layers.add`/`remove` refuse the reserved `CANVAS_APP_GAME_LAYER_ALIAS`
 (`"__game_layer__"`) alias, same as `canvas.add`/`remove`.
+
+## Animating UI with Motion
+
+If `motion` is installed in your project, you can choose `@drincs/pixi-vn/motion` for PixiJS UI
+animations. Its `animate` and `timeline` helpers use Motion's options and take durations in
+seconds. Pixi'VN keeps these animations outside the game save state.
+
+```ts
+import { animate } from "@drincs/pixi-vn/motion";
+
+animate(panel, { alpha: [0, 1] }, { duration: 0.25 });
+```
 
 ## Combining PixiJS and HTML UI layers
 

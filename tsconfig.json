@@ -41,6 +41,7 @@
       "@sound/*": ["./src/sound/*"],
       "@characters/*": ["./src/characters/*"],
       "@motion/*": ["./src/motion/*"],
+      "@animejs/*": ["./src/animejs/*"],
       "@filters/*": ["./src/filters/*"],
       "@tickers/*": ["./src/tickers/*"],
       "@worker/*": ["./src/worker/*"],
@@ -54,6 +55,7 @@
       "@drincs/pixi-vn/sound": ["./src/sound/index.ts"],
       "@drincs/pixi-vn/characters": ["./src/characters/index.ts"],
       "@drincs/pixi-vn/motion": ["./src/motion/index.ts"],
+      "@drincs/pixi-vn/animejs": ["./src/animejs/index.ts"],
       "@drincs/pixi-vn/filters": ["./src/filters/index.ts"],
       "@drincs/pixi-vn/tickers": ["./src/tickers/index.ts"],
       "@drincs/pixi-vn/worker": ["./src/worker/index.ts"]

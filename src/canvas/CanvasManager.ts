@@ -20,11 +20,11 @@ import { CANVAS_APP_GAME_LAYER_ALIAS } from "@constants";
 import { GameUnifier, PixiError } from "@drincs/pixi-vn/core";
 import type {
     AnimationOptions,
-    KeyframesType,
-    ObjectSegment,
-    ObjectSegmentWithTransition,
+    Keyframes,
+    Segment,
+    SegmentWithOptions,
     SequenceOptions,
-} from "@drincs/pixi-vn/motion";
+} from "@drincs/pixi-vn/animejs";
 import type {
     AnimatedSprite as PixiAnimatedSprite,
     ApplicationOptions,
@@ -522,19 +522,19 @@ export default class CanvasManager implements CanvasManagerInterface {
 
     animate<T extends CanvasBaseInterface<any>>(
         components: T | string | (string | T)[],
-        keyframes: KeyframesType<T>,
+        keyframes: Keyframes<T>,
         options?: AnimationOptions,
         priority?: UPDATE_PRIORITY,
     ): string | undefined;
     animate<T extends CanvasBaseInterface<any>>(
         components: T | string,
-        sequence: (ObjectSegment<T> | ObjectSegmentWithTransition<T>)[],
+        sequence: (Segment<T> | SegmentWithOptions<T>)[],
         options?: SequenceOptions,
         priority?: UPDATE_PRIORITY,
     ): string | undefined;
     animate<T extends CanvasBaseInterface<any>>(
         components: T | string | (string | T)[],
-        keyframes: KeyframesType<T> | (ObjectSegment<T> | ObjectSegmentWithTransition<T>)[],
+        keyframes: Keyframes<T> | (Segment<T> | SegmentWithOptions<T>)[],
         options?: AnimationOptions | SequenceOptions,
         priority?: UPDATE_PRIORITY,
     ): string | undefined {

@@ -24,7 +24,7 @@ registerTestLabel(
             canvas.animate(
                 alien,
                 { xAlign: [0, 1, 1, 0, 0], yAlign: [0, 0, 1, 1, 0] },
-                { repeat: Infinity, duration: 10 },
+                { loop: true, duration: 10 },
             );
             await new Promise((resolve) => setTimeout(resolve, 1200));
             narration.dialogue = {

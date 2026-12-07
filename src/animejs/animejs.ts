@@ -1,0 +1,200 @@
+import { canvas } from "@drincs/pixi-vn/canvas";
+import type { CanvasBaseInterface } from "@drincs/pixi-vn/canvas";
+import type { Filter, UPDATE_PRIORITY } from "@drincs/pixi-vn/pixi.js";
+import { tickers } from "@drincs/pixi-vn/tickers";
+import { createExportableElement } from "../utils/export-utility";
+import { logger } from "../utils/log-utility";
+import AnimejsTicker from "./components/AnimejsTicker";
+import { ensureAnimejsDriver } from "./driver";
+import type {
+    AnimationOptions,
+    Keyframes,
+    SequenceAnimation,
+    Segment,
+    SegmentWithOptions,
+    SequenceOptions,
+    SequenceStep,
+} from "./interfaces/AnimationOptions";
+
+type ElementRef = CanvasBaseInterface<any> | string;
+
+const aliasOf = (element: ElementRef) => (typeof element === "string" ? element : element.label);
+
+/** Makes sure the data can be saved (JSON-serializable), logging a clear error otherwise. */
+function exportable<T>(value: T, name: string, fn: string): T {
+    try {
+        return createExportableElement(value);
+    } catch (e) {
+        logger.error(`${fn} ${name} cannot contain functions or classes`);
+        throw e;
+    }
+}
+
+function addTicker(
+    aliases: string[],
+    ticker: AnimejsTicker,
+    completeOnContinue?: boolean,
+): string | undefined {
+    ensureAnimejsDriver();
+    const id = tickers.add<any>(aliases, ticker);
+    if (id && completeOnContinue) {
+        tickers.completeOnStepEnd({ id });
+    }
+    return id;
+}
+
+/**
+ * Pixi'VN animations built on [Anime.js](https://animejs.com). Unlike the raw `animate`/`createTimeline`
+ * functions of this module, these are *tracked* by Pixi'VN: they are saved with the game state, restored on load,
+ * paused with the canvas elements they animate, and they can remove elements or resume tickers when they end.
+ *
+ * Everything passed in must be plain data (no functions or class instances), so it can be saved.
+ */
+namespace animejs {
+    /**
+     * Animates properties of canvas elements.
+     * @param elements The canvas element(s), or their alias(es), to animate.
+     * @param keyframes The properties to animate.
+     * @param options The animation options (times are in seconds).
+     * @param priority The update priority of the ticker.
+     * @returns The id of the ticker, or `undefined` if the ticker was not added.
+     * @throws {PixiError} when `keyframes` or `options` contain functions or class instances.
+     */
+    export function animate<T extends CanvasBaseInterface<any>>(
+        elements: T | string | (T | string)[],
+        keyframes: Keyframes<T>,
+        options?: AnimationOptions,
+        priority?: UPDATE_PRIORITY,
+    ): string | undefined;
+    /**
+     * Animates a canvas element with a sequence of segments, played one after the other on a timeline (unless a
+     * segment sets its own `position`). It is a shorthand for {@link sequence} where every step animates the same
+     * element(s).
+     * @param elements The canvas element(s), or their alias(es), to animate.
+     * @param sequence The segments: `[keyframes]` or `[keyframes, { duration, ease, position, ... }]`.
+     * @param options The options of the whole timeline (times are in seconds).
+     * @param priority The update priority of the ticker.
+     * @returns The id of the ticker, or `undefined` if the ticker was not added.
+     * @throws {PixiError} when `sequence` or `options` contain functions or class instances.
+     * @example
+     * animejs.animate("alien", [
+     *     [{ x: 300 }, { duration: 0.8 }],
+     *     [{ alpha: 0 }, { duration: 0.4, position: "<<" }], // together with the previous segment
+     * ]);
+     */
+    export function animate<T extends CanvasBaseInterface<any>>(
+        elements: T | string | (T | string)[],
+        sequence: (Segment<T> | SegmentWithOptions<T>)[],
+        options?: SequenceOptions,
+        priority?: UPDATE_PRIORITY,
+    ): string | undefined;
+    export function animate<T extends CanvasBaseInterface<any>>(
+        elements: T | string | (T | string)[],
+        keyframes: Keyframes<T> | (Segment<T> | SegmentWithOptions<T>)[],
+        options?: AnimationOptions | SequenceOptions,
+        priority?: UPDATE_PRIORITY,
+    ): string | undefined {
+        const aliases = (Array.isArray(elements) ? elements : [elements]).map(aliasOf);
+        if (Array.isArray(keyframes)) {
+            const target = aliases.length === 1 ? aliases[0] : aliases;
+            const steps = keyframes.map(([segment, segmentOptions]): SequenceAnimation => {
+                const { position, ...timing } = segmentOptions ?? {};
+                return { target, keyframes: segment, options: timing, position };
+            });
+            return sequence(steps, options as SequenceOptions, priority);
+        }
+        keyframes = exportable(keyframes, "keyframes", "animejs.animate");
+        options = exportable(options, "options", "animejs.animate") as AnimationOptions;
+        const ticker = new AnimejsTicker(
+            { keyframes, options },
+            { priority, canvasElementAliases: aliases },
+        );
+        return addTicker(aliases, ticker, options?.completeOnContinue);
+    }
+
+    /**
+     * Animates canvas elements with a timeline: every step animates one or more elements, and is placed on the
+     * timeline with its own options and position. Labels (`{ label: "name" }`) name points of the timeline.
+     * @param sequence The steps of the timeline.
+     * @param options The options of the whole timeline (times are in seconds).
+     * @param priority The update priority of the ticker.
+     * @returns The id of the ticker, or `undefined` if the ticker was not added.
+     * @throws {PixiError} when `sequence` or `options` contain functions or class instances.
+     * @example
+     * animejs.sequence([
+     *     { target: "alien", keyframes: { x: 300 }, options: { duration: 0.8 } },
+     *     { target: "bird", keyframes: { alpha: 0 }, options: { duration: 0.4 }, position: "<<" }, // together with the previous step
+     * ]);
+     */
+    export function sequence(
+        sequence: SequenceStep[],
+        options?: SequenceOptions,
+        priority?: UPDATE_PRIORITY,
+    ): string | undefined {
+        sequence = exportable(sequence, "sequence", "animejs.sequence");
+        options = exportable(options, "options", "animejs.sequence");
+        const aliases = [
+            ...new Set(
+                sequence.flatMap((step) => {
+                    const target = (step as SequenceAnimation).target;
+                    return target === undefined ? [] : Array.isArray(target) ? target : [target];
+                }),
+            ),
+        ];
+        const ticker = new AnimejsTicker(
+            { sequence, options },
+            { priority, canvasElementAliases: aliases },
+        );
+        return addTicker(aliases, ticker, options?.completeOnContinue);
+    }
+
+    /**
+     * Animates either the properties of a `Filter`, or a plain number with no live target (`apply` receives it on
+     * every frame; this is how the mask-based transitions work).
+     * @param elements The alias(es) of the canvas element(s) the filter is attached to or associated with.
+     * @param filter The filter to animate, or `undefined` to animate a plain number (then `keyframes` is for example
+     * `{ value: [0, 1] }` and `apply` is required).
+     * @param keyframes The properties of the filter (or the plain value) to animate.
+     * @param options The animation options (times are in seconds).
+     * @param priority The update priority of the ticker.
+     * @param apply Called on every frame with the current value (when there is no `filter`).
+     * @param cleanup Called once, when the animation completes, to detach/destroy the filter or tear down what `apply` drives.
+     * @param valueRef A serializable description of what `apply`/`cleanup` drive, saved with the ticker so it can be rebuilt on restore.
+     * @returns The id of the ticker, or `undefined` if the ticker was not added.
+     */
+    export function animateFilter(
+        elements: string | string[],
+        filter: Filter | undefined,
+        keyframes: Record<string, any>,
+        options?: AnimationOptions,
+        priority?: UPDATE_PRIORITY,
+        apply?: (value: number) => void,
+        cleanup?: () => void,
+        valueRef?: AnimejsTicker["args"]["valueRef"],
+    ): string | undefined {
+        keyframes = exportable(keyframes, "keyframes", "animejs.animateFilter");
+        options = exportable(options, "options", "animejs.animateFilter");
+        const aliases = Array.isArray(elements) ? elements : [elements];
+        // Which live filter this ticker drives, as plain data, so a rebuilt ticker (save restore) can find it again.
+        let filterRef: AnimejsTicker["args"]["filterRef"];
+        if (filter) {
+            const alias = aliases[0];
+            const component = alias ? canvas.find(alias) : undefined;
+            const filters = component?.filters
+                ? Array.isArray(component.filters)
+                    ? component.filters
+                    : [component.filters]
+                : [];
+            const index = filters.indexOf(filter);
+            if (index !== -1) {
+                filterRef = { alias, index, detach: cleanup ? true : undefined };
+            }
+        }
+        const ticker = new AnimejsTicker(
+            { keyframes, options, filterRef, valueRef },
+            { filter, apply, cleanup, priority, canvasElementAliases: aliases },
+        );
+        return addTicker(aliases, ticker, options?.completeOnContinue);
+    }
+}
+export default animejs;

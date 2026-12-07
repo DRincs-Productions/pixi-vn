@@ -6,6 +6,7 @@
     "@drincs/pixi-vn": "file:../",
     "@pixi/devtools": "latest",
     "@tanstack/react-query": "latest",
+    "animejs": "latest",
     "motion": "latest",
     "pixi-filters": "latest",
     "pixi.js": "latest",

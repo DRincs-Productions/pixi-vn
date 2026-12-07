@@ -1,14 +1,17 @@
 {
   "name": "@drincs/pixi-vn",
+  "description": "Pixi'VN is a very versatile and powerful game/story-driven engine.",
   "version": "1.9.11",
   "type": "module",
-  "description": "Pixi'VN is a very versatile and powerful game/story-driven engine.",
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
   "files": [
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "workspaces": [
     "playground"
   ],
@@ -20,10 +23,10 @@
     "format": "biome format --write",
     "test": "vitest",
     "test:types": "tsc -p tests/types/game-state-augmentation/tsconfig.json",
-    "test:cdn": "npm run build && node scripts/test-pencode-local.mjs",
+    "test:cdn": "bun run build && node scripts/test-pencode-local.mjs",
     "docs": "typedoc",
-    "skills:validate": "node scripts/validate-skills.mjs",
-    "playground": "npm run build && node scripts/sync-playground.mjs && npm run start --workspace=playground"
+    "playground": "bun run build && node scripts/sync-playground.mjs && bun run start --workspace=playground",
+    "skills:validate": "node scripts/validate-skills.mjs"
   },
   "exports": {
     ".": {
@@ -110,6 +113,12 @@
       "require": "./dist/motion.cjs",
       "default": "./dist/motion.mjs"
     },
+    "./animejs": {
+      "types": "./dist/animejs.d.ts",
+      "import": "./dist/animejs.mjs",
+      "require": "./dist/animejs.cjs",
+      "default": "./dist/animejs.mjs"
+    },
     "./tickers": {
       "types": "./dist/tickers.d.ts",
       "import": "./dist/tickers.mjs",
@@ -155,6 +164,9 @@
       "motion": [
         "./dist/motion.d.ts"
       ],
+      "animejs": [
+        "./dist/animejs.d.ts"
+      ],
       "tickers": [
         "./dist/tickers.d.ts"
       ]
@@ -176,6 +188,7 @@
   },
   "peerDependencies": {
     "@pixi/devtools": ">=2.0.1",
+    "animejs": ">=5.0.0",
     "motion": ">=12.38.0",
     "pixi-filters": ">=6.1.0",
     "pixi.js": ">=8.17.0",
@@ -183,18 +196,23 @@
     "vite": ">=5.0.0"
   },
   "peerDependenciesMeta": {
+    "motion": {
+      "optional": true
+    },
     "vite": {
       "optional": true
     }
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "latest",
     "@types/crypto-js": "^4.2.2",
+    "animejs": "^5.0.0",
     "crypto-js": "^4.2.0",
     "jsdom": "^27.4.0",
     "keyv": "^5.6.0",
     "lru-cache": "10.4.3",
     "microdiff": "^1.6.0",
+    "motion": "^12.38.0",
     "picocolors": "^1.1.1",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",

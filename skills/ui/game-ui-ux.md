@@ -217,8 +217,11 @@ frequent element is a reason to stop.
 
   Don't hand-roll curves: take them from [easing.dev](https://easing.dev) or
   [easings.co](https://easings.co).
-- **Springs for things that should feel alive** — Motion's `{ type: "spring", duration: 0.5,
-  bounce: 0.2 }` (`motion` is a Pixi'VN peer dependency, and `canvas.animate` accepts its options).
+- **Springs for things that should feel alive** — Use `{ spring: { bounce: 0.2 } }` with
+  `canvas.animate` or `{ ease: spring({ bounce: 0.2 }) }` with raw Anime.js `animate`
+  (import `spring` from `animejs`). If `motion` is installed, you can also use
+  `animate` from `@drincs/pixi-vn/motion` with `{ type: "spring", bounce: 0.2 }`
+  for PixiJS UI animations outside the game save state. See [PixiJS UI](pixijs.md).
   Bounce 0.1–0.3 for tactile UI, up to ~0.5 for rare celebratory pops, 0 for anything the player
   waits on.
 - **Interruptible.** A new input retargets the current animation from where it is; it never

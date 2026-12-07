@@ -132,7 +132,7 @@ import { storage } from "@drincs/pixi-vn/storage";
 - **Lighter or faster-loading files** — e.g. a label file or a lazily loaded chunk that only uses
   narration and storage doesn't need to pull in the whole engine.
 - **Things that live only in a subpath** — e.g. `filterDecorator` in `@drincs/pixi-vn/filters`, the
-  raw `animate` in `@drincs/pixi-vn/motion`, the Vite plugin in `@drincs/pixi-vn/vite`.
+  raw `animate`/`createTimeline`/`timeline` in `@drincs/pixi-vn/animejs`, the Vite plugin in `@drincs/pixi-vn/vite`.
 
 The singletons are the same object whichever path they're imported from, so mixing root and subpath
 imports in a project is fine. Details in `setup.md`.

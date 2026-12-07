@@ -4,7 +4,7 @@
 // window.AudioContext is defined when Tone.js evaluates hasAudioContext.
 
 import { canvas } from "@drincs/pixi-vn/canvas";
-import { motion } from "@drincs/pixi-vn/motion";
+import { animejs } from "@drincs/pixi-vn/animejs";
 // Avoid real network/file loading in tests: stub PIXI.Assets.load to a no-op
 import PIXI from "@drincs/pixi-vn/pixi.js";
 import {
@@ -103,10 +103,10 @@ GameUnifier.init({
         StorageRegistry.clearOldTempVariables(openedLabelsNumber),
     // animations
     animate: (target, animationProps, options, priority) => {
-        motion.animate(target, animationProps, options, priority);
+        return animejs.animate(target, animationProps, options, priority);
     },
     animateFilter: (target, filter, keyframes, options, priority, apply, cleanup) => {
-        return motion.animateFilter(target, filter, keyframes, options, priority, apply, cleanup);
+        return animejs.animateFilter(target, filter, keyframes, options, priority, apply, cleanup);
     },
     removeCanvasComponent: (alias) => {
         if (canvas.isInitialized) {

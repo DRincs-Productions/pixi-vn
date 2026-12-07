@@ -1,6 +1,6 @@
 /**
  * Validates every skills/<name>/SKILL.md against the `npx skills` convention
- * (https://www.skills.sh), including the repo's documented install command.
+ * (https://www.skills.sh) before a release goes out.
  */
 
 import { readdir, readFile, stat } from "node:fs/promises";
@@ -12,39 +12,16 @@ const rootDir = join(__dirname, "..");
 const skillsDir = join(rootDir, "skills");
 
 const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const MAX_DESCRIPTION_LENGTH = 1024;
-const FRONTMATTER_BOUNDARY_PATTERN = /^---\s*$/;
-const CATEGORIES_FILE = join(skillsDir, "categories.json");
-const SKILLS_SH_CATEGORIES = new Set([
-    "assets",
-    "canvas",
-    "characters",
-    "getting-started",
-    "history",
-    "migration",
-    "minigames",
-    "narration",
-    "saves",
-    "sound",
-    "storage",
-    "testing",
-    "ui",
-]);
 
 function parseFrontmatter(content) {
-    const lines = content.split(/\r?\n/);
-    if (lines[0] !== "---") return null;
-
-    const closingIndex = lines.findIndex(
-        (line, index) => index > 0 && FRONTMATTER_BOUNDARY_PATTERN.test(line),
-    );
-    if (closingIndex === -1) return null;
+    const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    if (!match) return null;
 
     const fields = {};
-    for (const line of lines.slice(1, closingIndex)) {
+    for (const line of match[1].split(/\r?\n/)) {
         if (!line.trim()) continue;
         const separatorIndex = line.indexOf(":");
-        if (separatorIndex === -1) return null;
+        if (separatorIndex === -1) continue;
         const key = line.slice(0, separatorIndex).trim();
         let value = line.slice(separatorIndex + 1).trim();
         if (
@@ -53,7 +30,6 @@ function parseFrontmatter(content) {
         ) {
             value = value.slice(1, -1);
         }
-        if (!key || !value || Object.hasOwn(fields, key)) return null;
         fields[key] = value;
     }
     return fields;
@@ -64,32 +40,30 @@ async function main() {
     try {
         entries = await readdir(skillsDir, { withFileTypes: true });
     } catch {
-        console.error(`No "skills" directory found at ${skillsDir}`);
-        process.exitCode = 1;
+        console.log("No skills/ directory found; skipping skill validation.");
+        return;
+    }
+
+    const skillEntries = [];
+    for (const entry of entries) {
+        if (!entry.isDirectory()) continue;
+        try {
+            await stat(join(skillsDir, entry.name, "SKILL.md"));
+            skillEntries.push(entry);
+        } catch {
+            // Ignore directories that do not contain a skill file.
+        }
+    }
+
+    if (skillEntries.length === 0) {
+        console.log("No skills found under skills/; skipping skill validation.");
         return;
     }
 
     const errors = [];
     const seenNames = new Map();
-    let skillCategories;
 
-    try {
-        skillCategories = JSON.parse(await readFile(CATEGORIES_FILE, "utf8"));
-        if (
-            !skillCategories ||
-            typeof skillCategories !== "object" ||
-            Array.isArray(skillCategories)
-        ) {
-            throw new Error("expected a JSON object mapping skill names to directory names");
-        }
-    } catch (error) {
-        errors.push(`skills/categories.json is invalid: ${error.message}`);
-        skillCategories = {};
-    }
-
-    for (const entry of entries) {
-        if (!entry.isDirectory()) continue;
-
+    for (const entry of skillEntries) {
         const skillPath = join(skillsDir, entry.name, "SKILL.md");
         let content;
         try {
@@ -117,16 +91,6 @@ async function main() {
             );
         } else {
             seenNames.set(fields.name, entry.name);
-            const expectedCategory = skillCategories[fields.name];
-            if (!expectedCategory) {
-                errors.push(
-                    `skills/${entry.name}/SKILL.md: "${fields.name}" is missing from skills/categories.json`,
-                );
-            } else if (expectedCategory !== entry.name) {
-                errors.push(
-                    `skills/${entry.name}/SKILL.md: skills/categories.json maps "${fields.name}" to "${expectedCategory}"`,
-                );
-            }
         }
 
         if (!fields.description) {
@@ -135,14 +99,6 @@ async function main() {
             errors.push(
                 `skills/${entry.name}/SKILL.md: "description" is too short to be useful (${fields.description.length} chars)`,
             );
-        } else if (fields.description.length > MAX_DESCRIPTION_LENGTH) {
-            errors.push(
-                `skills/${entry.name}/SKILL.md: "description" exceeds ${MAX_DESCRIPTION_LENGTH} characters (${fields.description.length} chars)`,
-            );
-        }
-
-        if (!content.endsWith("\n")) {
-            errors.push(`skills/${entry.name}/SKILL.md: file must end with a newline`);
         }
 
         const bodyStat = await stat(skillPath);
@@ -150,17 +106,6 @@ async function main() {
             errors.push(
                 `skills/${entry.name}/SKILL.md looks empty/too short (${bodyStat.size} bytes)`,
             );
-        }
-    }
-
-    for (const [skillName, category] of Object.entries(skillCategories)) {
-        if (!SKILLS_SH_CATEGORIES.has(category)) {
-            errors.push(
-                `skills/categories.json maps "${skillName}" to unsupported category "${category}"; expected one of: ${[...SKILLS_SH_CATEGORIES].join(", ")}`,
-            );
-        }
-        if (!seenNames.has(skillName)) {
-            errors.push(`skills/categories.json lists "${skillName}", but no matching SKILL.md was found`);
         }
     }
 

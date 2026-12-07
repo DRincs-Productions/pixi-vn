@@ -27,6 +27,7 @@ Each file is in this skill folder and contains the before/after code for that up
 
 | Upgrading to | What changed | File |
 | --- | --- | --- |
+| v1.10.0 | `canvas.animate`, transitions and effects on Anime.js: renamed options and eases (times still in seconds), `animejs` peer dependency | [`v1.10.0.md`](v1.10.0.md) |
 | v1.9.4 | Canvas transitions/effects moved into the `transitions`/`effects` namespaces; `canvas.tickers` → top-level `tickers` | [`v1.9.4.md`](v1.9.4.md) |
 | v1.9.0 | Long-deprecated APIs removed; manager APIs reorganized into namespaces | [`v1.9.0.md`](v1.9.0.md) |
 | v1.8.0 | Tone.js audio engine | [`v1.8.0.md`](v1.8.0.md) |

@@ -1,3 +1,22 @@
+export {
+    fromAnimeAnimation,
+    fromAnimeSequence,
+} from "@drincs/pixi-vn/animejs";
+export type {
+    AnimationOptions,
+    AnimeSequenceStep,
+    DriverConfig,
+    DriverMode,
+    Keyframes,
+    Segment,
+    SegmentOptions,
+    SegmentWithOptions,
+    SequenceAnimation,
+    SequenceLabel,
+    SequenceOptions,
+    SequenceStep,
+    TimingOptions,
+} from "@drincs/pixi-vn/animejs";
 export * from "@drincs/pixi-vn/canvas";
 export * from "@drincs/pixi-vn/characters";
 export * from "@drincs/pixi-vn/core";
@@ -25,21 +44,21 @@ export {
     PIXIVN_VERSION,
     SYSTEM_RESERVED_STORAGE_KEYS,
 } from "./constants";
-export * from "./interfaces";
 export type {
     GameTestingActions,
     GameTestingAPI,
     GameTestingErrorEntry,
     GameTestingState,
 } from "./core/testing";
+export * from "./interfaces";
 export * from "./utils";
 
+import { animejs, setAnimejsDriver, type DriverConfig } from "@drincs/pixi-vn/animejs";
 import * as canvasUtils from "@drincs/pixi-vn/canvas";
 import * as characterUtils from "@drincs/pixi-vn/characters";
 import type { OnErrorHandler } from "@drincs/pixi-vn/core";
 import { GameUnifier, PixiError } from "@drincs/pixi-vn/core";
 import * as historyUtils from "@drincs/pixi-vn/history";
-import { motion } from "@drincs/pixi-vn/motion";
 import * as narrationUtils from "@drincs/pixi-vn/narration";
 import type { ApplicationOptions } from "@drincs/pixi-vn/pixi.js";
 import * as soundUtils from "@drincs/pixi-vn/sound";
@@ -108,6 +127,13 @@ export namespace Game {
              * @default "contain"
              */
             resizeMode?: "contain" | "none";
+            /**
+             * Who advances the [Anime.js](https://animejs.com) engine behind `canvas.animate`, the transitions
+             * and the effects: `"pixi"` (default, a PixiJS ticker), `"animejs"` (Anime.js's own loop) or
+             * `"pixi-auto"` (a PixiJS ticker that runs only while an animation does). See `setAnimejsDriver`
+             * from `@drincs/pixi-vn/animejs`.
+             */
+            animationDriver?: DriverConfig;
         },
         devtoolsOptions?: Devtools,
     ): Promise<void>;
@@ -123,9 +149,13 @@ export namespace Game {
             id?: string;
             navigate?: (path: string) => void | Promise<void>;
             resizeMode?: "contain" | "none";
+            animationDriver?: DriverConfig;
         },
         devtoolsOptions?: Devtools,
     ): Promise<void> {
+        if (options?.animationDriver) {
+            setAnimejsDriver(options.animationDriver);
+        }
         GameUnifier.init({
             navigate: options?.navigate,
             getCurrentGameStepState: async () => {
@@ -194,7 +224,7 @@ export namespace Game {
             },
             // animate function
             animate: (components, keyframes, options, priority) => {
-                return motion.animate(components, keyframes, options, priority);
+                return animejs.animate(components, keyframes, options, priority);
             },
             animateFilter: (
                 components,
@@ -206,7 +236,7 @@ export namespace Game {
                 cleanup,
                 valueRef,
             ) => {
-                return motion.animateFilter(
+                return animejs.animateFilter(
                     components,
                     filter,
                     keyframes,
@@ -214,7 +244,8 @@ export namespace Game {
                     priority,
                     apply,
                     cleanup,
-                    valueRef,
+                    // Only the canvas transitions create a `valueRef`, always with their own config.
+                    valueRef as Parameters<typeof animejs.animateFilter>[7],
                 );
             },
             removeCanvasComponent: (alias) => {

@@ -1,5 +1,5 @@
 import { GameUnifier } from "@drincs/pixi-vn/core";
-import type { AnimationOptions } from "@drincs/pixi-vn/motion";
+import type { AnimationOptions } from "@drincs/pixi-vn/animejs";
 import {
     AlphaFilter,
     BlurFilter,
@@ -57,8 +57,8 @@ export type { default as FilterMemory } from "./interfaces/FilterMemory";
  * (used by the mask-based transitions - wipe/iris/split - which have no filter property to write
  * directly, just a number and a side effect). See `GameUnifier.animateFilter`'s own doc comment for the
  * full parameter reference; this just forwards to it (through the same DI indirection `canvas`'s own
- * animate methods use - `filters` can't import `motion` directly, since `canvas` already depends on
- * `filters` and `motion` depends on `canvas`, so `filters -> motion` would close a cycle).
+ * animate methods use - `filters` can't import `animejs` directly, since `canvas` already depends on
+ * `filters` and `animejs` depends on `canvas`, so `filters -> animejs` would close a cycle).
  * @param components The canvas element alias(es) the filter is attached to, or otherwise associated
  * with this animation.
  * @param filter The `Filter` instance to animate, or `undefined` to animate a plain value instead.

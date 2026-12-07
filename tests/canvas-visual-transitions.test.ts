@@ -11,8 +11,9 @@ import {
     type SplitFilterConfig,
     type WipeFilterConfig,
 } from "../src/canvas/functions/canvas-filter-transition-utility";
-import { canvas, transitions } from "../src/canvas";
+import { canvas, ImageSprite, transitions } from "../src/canvas";
 import { filters } from "../src/filters";
+import { splitTimedKeyframes } from "./helpers/timed-keyframes";
 import type { FilterTransitionConfig } from "@canvas/functions/canvas-filter-transition-utility";
 
 afterEach(() => vi.restoreAllMocks());
@@ -362,7 +363,7 @@ describe("fadeComponent: softens the pop-in/pop-out for blur/flash (default true
         expect(filterSpy).toHaveBeenCalledTimes(1);
         const [, , keyframes] = filterSpy.mock.calls[0] as [string, unknown, { alpha: number[] }];
         // The color filter's own multi-stop cycle, not the 2-value component fade.
-        expect(keyframes.alpha).toEqual([0, 1, 1, 0]);
+        expect(splitTimedKeyframes(keyframes.alpha as any).values).toEqual([0, 1, 1, 0]);
     });
 });
 
@@ -404,7 +405,7 @@ describe("flashOut: overlay runs the full up/down cycle, then the element is rem
         // Full cycle: fades up to the peak, holds (holdDuration=0, so a duplicate value/no-op hold), then
         // fades back down to 0 (normal) before the ticker completes and the element is removed - the
         // removal itself (via aliasToRemoveAfter) is a direct, non-animated cut, not a further dissolve.
-        expect(keyframes.alpha).toEqual([0, 1, 1, 0]);
+        expect(splitTimedKeyframes(keyframes.alpha as any).values).toEqual([0, 1, 1, 0]);
         expect(options.aliasToRemoveAfter).toEqual(expect.arrayContaining(["alias"]));
     });
 
@@ -415,11 +416,36 @@ describe("flashOut: overlay runs the full up/down cycle, then the element is rem
         transitions.flashOut("alias", { maxAlpha: 1, duration: 0.1, pulses: 3, fadeComponent: false });
 
         const [, , keyframes] = animateSpy.mock.calls[0] as [string, unknown, { alpha: number[] }];
-        expect(keyframes.alpha).toEqual([0, 1, 1, 0, 1, 1, 0, 1, 1, 0]);
+        expect(splitTimedKeyframes(keyframes.alpha as any).values).toEqual([0, 1, 1, 0, 1, 1, 0, 1, 1, 0]);
     });
 
     test("warns and no-ops when the alias isn't found", () => {
         spyOnCanvas(undefined);
         expect(transitions.flashOut("missing")).toBeUndefined();
     });
+});
+
+test("showWithDissolve loads a fresh unloaded ImageSprite before fading it in", async () => {
+    const sprite = new ImageSprite(undefined, "unloaded-texture");
+    let finishLoad!: () => void;
+    const loaded = new Promise<void>((resolve) => (finishLoad = resolve));
+    const load = vi.spyOn(sprite, "load").mockReturnValue(loaded);
+    vi.spyOn(canvas, "find").mockReturnValue(undefined);
+    vi.spyOn(canvas, "add").mockImplementation(() => {});
+    const animate = vi.spyOn(canvas, "animate").mockReturnValue("show-ticker");
+
+    const result = transitions.showWithDissolve("alias", sprite, { duration: 1 });
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(sprite.alpha).toBe(0);
+    expect(animate).not.toHaveBeenCalled();
+
+    finishLoad();
+    expect(await result).toEqual(["show-ticker"]);
+    expect(animate).toHaveBeenCalledWith(
+        "alias",
+        { alpha: 1 },
+        expect.objectContaining({ duration: 1, completeOnContinue: true }),
+        undefined,
+    );
 });

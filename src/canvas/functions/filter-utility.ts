@@ -2,7 +2,8 @@ import { filterAreaCenter } from "@tickers/utility/filter-effect-utility";
 import { canvas } from "@canvas/index";
 import type { CanvasBaseInterface } from "@canvas/interfaces/CanvasBaseInterface";
 import { filters } from "@drincs/pixi-vn/filters";
-import type { AnimationOptions } from "@drincs/pixi-vn/motion";
+import { timedKeyframes } from "@canvas/functions/keyframe-utility";
+import type { AnimationOptions } from "@drincs/pixi-vn/animejs";
 import type { Filter, UPDATE_PRIORITY } from "@drincs/pixi-vn/pixi.js";
 import { tickers } from "@drincs/pixi-vn/tickers";
 
@@ -35,9 +36,9 @@ export function detachFilters(component: CanvasBaseInterface<any>, toRemove: Fil
 
 /**
  * Attaches `filter` to `component.filters` (preserving any filters already there) and drives
- * `keyframes` on the filter's own properties via `filters.animate` (`MotionFilterTicker`,
- * `motion`-backed - see `transitions.blurIn`/`transitions.pixelateIn`), detaching and destroying it
- * once the animation completes - the component is left exactly as it was before the effect.
+ * `keyframes` on the filter's own properties via `filters.animate` (Anime.js-backed - see
+ * `transitions.blurIn`/`transitions.pixelateIn`), detaching and destroying it once the animation
+ * completes - the component is left exactly as it was before the effect.
  */
 export function addMotionFilterEffect(
     alias: string,
@@ -45,10 +46,11 @@ export function addMotionFilterEffect(
     filter: Filter,
     keyframes: Record<string, number[]>,
     args: {
+        /** In seconds. @default 1 */
         duration?: number;
-        delay?: number | ((index: number, total: number) => number);
-        ease?: unknown;
-        /** Normalized (0-1) keyframe offsets, forwarded to `filters.animate` as-is - see `motion`'s own `times`. */
+        delay?: number;
+        ease?: AnimationOptions["ease"];
+        /** Normalized (0-1) offset of each keyframe value (see `timedKeyframes`). Without it the values are evenly spaced. */
         times?: number[];
         completeOnContinue?: boolean;
         aliasToRemoveAfter?: string[] | string;
@@ -60,18 +62,18 @@ export function addMotionFilterEffect(
 ): string | undefined {
     attachFilters(component, [filter]);
     // Filters such as ZoomBlur/ Shockwave derive their center from the final filter area. Configure
-    // those coordinates after attachment (so padding includes this filter), but before Motion builds
-    // the animation and applies its first keyframe synchronously.
+    // those coordinates after attachment (so padding includes this filter), but before the
+    // animation is built and applies its first keyframe.
     beforeStart?.();
+    const duration = args.duration ?? 1;
     const id = filters.animate(
         alias,
         filter,
-        keyframes,
+        args.times ? timedKeyframes(keyframes, args.times, duration) : keyframes,
         {
-            duration: args.duration ?? 1,
+            duration,
             delay: args.delay,
-            ease: args.ease as AnimationOptions["ease"],
-            times: args.times,
+            ease: args.ease,
             aliasToRemoveAfter: args.aliasToRemoveAfter,
             autoplay: args.autoplay,
         },

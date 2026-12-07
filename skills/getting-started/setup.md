@@ -29,7 +29,7 @@ Two paths, depending on whether a project already exists:
   npm install @drincs/pixi-vn
   ```
 
-### Required peer dependencies
+### Peer dependencies for a new project
 
 `@drincs/pixi-vn` does not bundle its own PixiJS/audio/animation stack — it declares compatible versions as peer dependencies (per `package.json`):
 
@@ -38,11 +38,11 @@ Two paths, depending on whether a project already exists:
 | `pixi.js`        | `>=8.17.0`                                                                                                        |
 | `pixi-filters`   | `>=6.1.0` (PixiJS's extended filter collection, usable by canvas filter-based transitions/effects)               |
 | `tone`           | `>=15.1.0` (audio engine used by the sound module)                                                                |
-| `motion`         | `>=12.38.0` (used internally for canvas animations, e.g. `Game.GameUnifier.animate`)                              |
+| `animejs`        | `>=5.0.0` (engine of `canvas.animate`, transitions and effects since v1.10.0)                                     |
 | `@pixi/devtools` | `>=2.0.0` (enables the PixiJS Devtools browser extension integration)                                             |
 | `vite`           | `>=5.0.0` — **optional** peer dependency (only needed if you use Vite as your bundler; the official templates do) |
 
-With npm 7+, `npm install @drincs/pixi-vn` auto-installs these peer dependencies too — no separate install step is needed in the common case. If a developer is on an older npm, or uses a package manager that doesn't auto-install peers (e.g. pnpm, or yarn in strict mode), they'll need to install them explicitly (`npm install pixi.js pixi-filters tone motion @pixi/devtools`). If a developer reports errors about missing modules like `pixi.js`, `tone`, or `motion`, check their package manager/version and whether these ended up installed before looking elsewhere.
+With npm 7+, `npm install @drincs/pixi-vn` also installs required peers automatically. If your package manager has peer auto-installation disabled, check the installed package's `peerDependencies` for the complete list. See the [v1.10.0 migration guide](../migration/v1.10.0.md) for compatibility with earlier releases.
 
 ### Import paths: `@drincs/pixi-vn` vs subpaths
 
@@ -52,7 +52,7 @@ Every module (canvas, characters, history, narration, sound, storage, ...) is av
 import { canvas, Game, narration, sound, storage } from "@drincs/pixi-vn";
 ```
 
-Reach for a narrower subpath (`@drincs/pixi-vn/canvas`, `/sound`, `/characters`, `/storage`, `/narration`, `/core`, `/pixi.js`, `/motion`) only when there's a concrete reason to avoid pulling in the whole package surface — e.g. a headless/server-side environment where canvas or sound isn't available or permitted, a size-constrained bundle target, or code that genuinely only ever touches one module. This applies to every skill in this set; it isn't repeated per-module.
+Reach for a narrower subpath (`@drincs/pixi-vn/canvas`, `/sound`, `/characters`, `/storage`, `/narration`, `/core`, `/pixi.js`, `/animejs`) only when there's a concrete reason to avoid pulling in the whole package surface, such as a headless environment, a size-constrained bundle, or code that only uses one module.
 
 ## Initializing the game: `Game.init`
 
@@ -67,15 +67,17 @@ Reach for a narrower subpath (`@drincs/pixi-vn/canvas`, `/sound`, `/characters`,
        id?: string; // default: "pixi-vn-canvas"
        navigate?: (path: string) => void | Promise<void>;
        resizeMode?: "contain" | "none"; // default: "contain"
+       animationDriver?: DriverConfig; // default: { mode: "pixi" }
      },
      devtoolsOptions?: Devtools,
    ): Promise<void>;
    ```
 
-   - `options` is `Partial<ApplicationOptions>` — i.e. every option accepted by a [PixiJS `Application`](https://pixijs.com/8.x/guides/components/application) (`width`, `height`, `backgroundColor`, `antialias`, ...) — plus three Pixi'VN-specific extras:
+   - `options` is `Partial<ApplicationOptions>` — i.e. every option accepted by a [PixiJS `Application`](https://pixijs.com/8.x/guides/components/application) (`width`, `height`, `backgroundColor`, `antialias`, ...) — plus these Pixi'VN-specific extras:
      - `id`: id of the generated canvas element.
      - `navigate`: the app's router navigation function (can also be set later with `Game.onNavigate`).
      - `resizeMode`: `"contain"` (fit within the parent, keep aspect ratio — default) or `"none"`.
+     - `animationDriver` (v1.10.0+): who advances the Anime.js engine behind `canvas.animate`, transitions and effects — `"pixi"` (a PixiJS ticker, in sync with rendering — default), `"animejs"` (Anime.js's own loop), or `"pixi-auto"`. Most games never set it.
    - `devtoolsOptions` configures the [PixiJS Devtools](https://pixi-vn.com/start/canvas#use-pixijs-devtools-with-pixivn) integration.
 
 2. **Headless initialization** — `Game.init()` with no arguments. This initializes only the internal `GameUnifier` (storage, narration, history bookkeeping) without creating a PixiJS `Application` or canvas. Useful if you only need save/load, storage, or narration logic without rendering. If you call the 3-argument form but omit `element`/`options`, `Game.init` logs a warning and skips canvas setup the same way.
