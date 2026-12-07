@@ -1,4 +1,4 @@
-import { Assets, canvas, zoomIn } from "@drincs/pixi-vn/canvas";
+import { Assets, canvas, transitions } from "@drincs/pixi-vn/canvas";
 import { narration } from "@drincs/pixi-vn/narration";
 import { registerTestLabel } from "./registry";
 
@@ -15,7 +15,7 @@ registerTestLabel(
             Assets.add({ alias: imageAlias, src: imageUrl });
             await Assets.load(imageAlias);
             canvas.clear();
-            await zoomIn("zoom-image", {
+            await transitions.zoomIn("zoom-image", {
                 value: [imageAlias],
                 options: { scale: 0.5, xAlign: 0.7 },
             });
@@ -28,7 +28,7 @@ registerTestLabel(
             // loads it, and its destination/pivot must be computed from that size, not from an empty one.
             Assets.add({ alias: lateAlias, src: imageUrl });
             canvas.clear();
-            await zoomIn("zoom-late-image", {
+            await transitions.zoomIn("zoom-late-image", {
                 value: [lateAlias],
                 options: { anchor: 0.5, xAlign: 0.5, yAlign: 0.5 },
             });
@@ -37,7 +37,7 @@ registerTestLabel(
             };
         },
         async () => {
-            await zoomIn(
+            await transitions.zoomIn(
                 "zoom-late-image",
                 {
                     value: [imageAlias],

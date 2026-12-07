@@ -1,4 +1,4 @@
-import { Assets, showImage, showWithDissolve, showWithFade } from "@drincs/pixi-vn/canvas";
+import { Assets, showImage, transitions } from "@drincs/pixi-vn/canvas";
 import { narration } from "@drincs/pixi-vn/narration";
 import { registerTestLabel } from "./registry";
 
@@ -24,13 +24,13 @@ registerTestLabel(
             };
         },
         async () => {
-            await showWithDissolve("transition-image", secondImage, { duration: 2 });
+            await transitions.showWithDissolve("transition-image", secondImage, { duration: 2 });
             narration.dialogue = {
                 text: "Dissolve should keep the image at the same position. Continue to test fade.",
             };
         },
         async () => {
-            await showWithFade("transition-image", firstImage, { duration: 2 });
+            await transitions.showWithFade("transition-image", firstImage, { duration: 2 });
             narration.dialogue = {
                 text: "Fade should keep the image at the same position.",
             };

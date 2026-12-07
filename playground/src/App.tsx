@@ -36,7 +36,7 @@ export default function App() {
             setState(api.getState());
             setErrors(api.errors);
         }
-        setGamePaused(canvas.isInitialized ? !canvas.gameLayer.renderable : undefined);
+        setGamePaused(canvas.isInitialized ? !canvas.layers.gameLayer.renderable : undefined);
     }, []);
 
     useEffect(() => {
@@ -153,7 +153,7 @@ export default function App() {
                 <button
                     disabled={!api || busy || gamePaused === undefined}
                     onClick={() =>
-                        run(() => (canvas.gameLayer.renderable ? canvas.pause() : canvas.resume()))
+                        run(() => (canvas.layers.gameLayer.renderable ? canvas.pause() : canvas.resume()))
                     }
                 >
                     {gamePaused ? "Game resume" : "Game pause"}

@@ -1,4 +1,4 @@
-import { Assets, canvas, moveIn, moveOut } from "@drincs/pixi-vn/canvas";
+import { Assets, canvas, transitions } from "@drincs/pixi-vn/canvas";
 import { narration } from "@drincs/pixi-vn/narration";
 import { registerTestLabel } from "./registry";
 
@@ -18,13 +18,13 @@ registerTestLabel(
             Assets.add({ alias: imageB, src: imageData("#2f6690") });
             await Assets.load([imageA, imageB]);
             canvas.clear();
-            await moveIn("move-image", imageA, { direction: "left", duration: 1 });
+            await transitions.moveIn("move-image", imageA, { direction: "left", duration: 1 });
             narration.dialogue = {
                 text: "moveIn (from left): the orange image should slide in from the left edge to its resting position. Continue to replace it, moving out via the right edge.",
             };
         },
         async () => {
-            await moveIn("move-image", imageB, {
+            await transitions.moveIn("move-image", imageB, {
                 direction: "right",
                 duration: 1,
                 animateOldComponentOut: true,
@@ -34,13 +34,13 @@ registerTestLabel(
             };
         },
         async () => {
-            moveOut("move-image", { direction: "down", duration: 1 });
+            transitions.moveOut("move-image", { direction: "down", duration: 1 });
             narration.dialogue = {
                 text: "moveOut (to bottom): the blue image should slide down off the canvas and be removed. Continue for motionBlur.",
             };
         },
         async () => {
-            await moveIn("move-image", imageA, {
+            await transitions.moveIn("move-image", imageA, {
                 direction: "left",
                 duration: 1,
                 motionBlur: true,
@@ -50,7 +50,7 @@ registerTestLabel(
             };
         },
         async () => {
-            moveOut("move-image", { direction: "up", duration: 1, motionBlur: 60 });
+            transitions.moveOut("move-image", { direction: "up", duration: 1, motionBlur: 60 });
             narration.dialogue = {
                 text: "moveOut with motionBlur: 60: the image should slide up with a strong vertical smear and be removed.",
             };

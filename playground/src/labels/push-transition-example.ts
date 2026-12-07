@@ -1,4 +1,4 @@
-import { Assets, canvas, pushIn, pushOut } from "@drincs/pixi-vn/canvas";
+import { Assets, canvas, transitions } from "@drincs/pixi-vn/canvas";
 import { narration } from "@drincs/pixi-vn/narration";
 import { registerTestLabel } from "./registry";
 
@@ -18,25 +18,25 @@ registerTestLabel(
             Assets.add({ alias: imageB, src: imageData("#2f6690") });
             await Assets.load([imageA, imageB]);
             canvas.clear();
-            await pushIn("push-image", imageA, { direction: "left", duration: 1 });
+            await transitions.pushIn("push-image", imageA, { direction: "left", duration: 1 });
             narration.dialogue = {
                 text: "pushIn (from left): the orange image should push in from the left edge, filling the canvas. Continue to replace it with a push from the right - the old image should be pushed out as the new one pushes in.",
             };
         },
         async () => {
-            await pushIn("push-image", imageB, { direction: "right", duration: 1 });
+            await transitions.pushIn("push-image", imageB, { direction: "right", duration: 1 });
             narration.dialogue = {
                 text: "pushIn (from right, replace): the orange image should be pushed out to the left as the blue image pushes in from the right. Continue to remove it.",
             };
         },
         async () => {
-            pushOut("push-image", { direction: "up", duration: 1 });
+            transitions.pushOut("push-image", { direction: "up", duration: 1 });
             narration.dialogue = {
                 text: "pushOut (to top): the blue image should be pushed off the top of the canvas and removed. Continue for motionBlur.",
             };
         },
         async () => {
-            await pushIn("push-image", imageA, {
+            await transitions.pushIn("push-image", imageA, {
                 direction: "left",
                 duration: 1,
                 motionBlur: true,
