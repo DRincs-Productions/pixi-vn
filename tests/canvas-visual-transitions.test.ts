@@ -11,7 +11,7 @@ import {
     type SplitFilterConfig,
     type WipeFilterConfig,
 } from "../src/canvas/functions/canvas-filter-transition-utility";
-import { canvas, transitions } from "../src/canvas";
+import { canvas, ImageSprite, transitions } from "../src/canvas";
 import { filters } from "../src/filters";
 import { splitTimedKeyframes } from "./helpers/timed-keyframes";
 import type { FilterTransitionConfig } from "@canvas/functions/canvas-filter-transition-utility";
@@ -423,4 +423,29 @@ describe("flashOut: overlay runs the full up/down cycle, then the element is rem
         spyOnCanvas(undefined);
         expect(transitions.flashOut("missing")).toBeUndefined();
     });
+});
+
+test("showWithDissolve loads a fresh unloaded ImageSprite before fading it in", async () => {
+    const sprite = new ImageSprite(undefined, "unloaded-texture");
+    let finishLoad!: () => void;
+    const loaded = new Promise<void>((resolve) => (finishLoad = resolve));
+    const load = vi.spyOn(sprite, "load").mockReturnValue(loaded);
+    vi.spyOn(canvas, "find").mockReturnValue(undefined);
+    vi.spyOn(canvas, "add").mockImplementation(() => {});
+    const animate = vi.spyOn(canvas, "animate").mockReturnValue("show-ticker");
+
+    const result = transitions.showWithDissolve("alias", sprite, { duration: 1 });
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(sprite.alpha).toBe(0);
+    expect(animate).not.toHaveBeenCalled();
+
+    finishLoad();
+    expect(await result).toEqual(["show-ticker"]);
+    expect(animate).toHaveBeenCalledWith(
+        "alias",
+        { alpha: 1 },
+        expect.objectContaining({ duration: 1, completeOnContinue: true }),
+        undefined,
+    );
 });

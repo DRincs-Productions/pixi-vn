@@ -1,10 +1,4 @@
-import {
-    Assets,
-    canvas,
-    removeWithFade,
-    showWithDissolve,
-    showWithFade,
-} from "@drincs/pixi-vn/canvas";
+import { Assets, canvas, transitions } from "@drincs/pixi-vn/canvas";
 import { narration } from "@drincs/pixi-vn/narration";
 import { registerTestLabel } from "./registry";
 
@@ -15,28 +9,39 @@ function imageData(color: string) {
     return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="${color}"/></svg>`)}`;
 }
 
+function addImageAsset(alias: string, color: string) {
+    if (!Assets.resolver.hasKey(alias)) {
+        Assets.add({ alias, src: imageData(color) });
+    }
+}
+
 registerTestLabel(
     "dissolve-fade-transition-example",
     "Canvas: dissolve/fade transition",
     [
         async () => {
-            Assets.add({ alias: imageA, src: imageData("#ef8354") });
-            Assets.add({ alias: imageB, src: imageData("#2f6690") });
+            addImageAsset(imageA, "#ef8354");
+            addImageAsset(imageB, "#2f6690");
             await Assets.load([imageA, imageB]);
             canvas.clear();
-            await showWithDissolve("dissolve-image", imageA, { duration: 1 });
+            narration.dialogue = {
+                text: "Assets preloaded and canvas cleared. Click Continue to show the orange image with showWithDissolve.",
+            };
+        },
+        async () => {
+            await transitions.showWithDissolve("dissolve-image", { value: imageA, options: { xAlign: 0.5, yAlign: 0.5, anchor: 0.5 } }, { duration: 1 });
             narration.dialogue = {
                 text: "showWithDissolve: the orange image should fade in from transparent. Continue to replace it with showWithFade.",
             };
         },
         async () => {
-            await showWithFade("dissolve-image", imageB, { duration: 1 });
+            await transitions.showWithFade("dissolve-image", imageB, { duration: 1 });
             narration.dialogue = {
-                text: "showWithFade (replace): the orange image should fade out while the blue image fades in over it - removeWithFade/removeWithDissolve are the same effect under the hood. Continue to remove it.",
+                text: "showWithFade (replace): the orange image fades out, then the blue image fades in. Continue to remove it.",
             };
         },
         async () => {
-            removeWithFade("dissolve-image", { duration: 1 });
+            transitions.removeWithFade("dissolve-image", { duration: 1 });
             narration.dialogue = {
                 text: "removeWithFade: the blue image should fade out and be removed.",
             };

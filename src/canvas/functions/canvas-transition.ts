@@ -557,6 +557,13 @@ export namespace transitions {
         oldComponentAlias && tickers.transfer(oldComponentAlias, alias, "duplicate");
         // edit the properties of the new component
         component.alpha = 0;
+        // load the image if the image is not loaded, so the fade-in never animates an empty texture
+        if (
+            (component instanceof ImageSprite || component instanceof ImageContainer) &&
+            component.haveEmptyTexture
+        ) {
+            await component.load();
+        }
         // remove the old component
         if (oldComponentAlias) {
             const ids = removeWithDissolve(
