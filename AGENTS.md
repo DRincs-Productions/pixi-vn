@@ -45,10 +45,12 @@ save/restore, error handling, the Vite plugins, etc. Tests live in `tests/*.test
 bun run test      # vitest (or: npm test)
 ```
 
-Locally, the repository can be installed and run with either Bun (`bun install`, `bun run <script>`)
-or npm. CI uses npm, so `package-lock.json` stays the committed lockfile (`bun.lock` is gitignored):
-after adding, removing, or upgrading a dependency, also run `npm install --package-lock-only` and
-commit the updated `package-lock.json`.
+The repository is managed with Bun (`bun install`, `bun run <script>`): `bun.lock` is the only
+committed lockfile, CI installs with `bun install --frozen-lockfile`, and Dependabot uses the `bun`
+ecosystem. After adding, removing, or upgrading a dependency, commit the updated `bun.lock`; don't
+add a `package-lock.json`. Tests run without a prior build, so import the library in tests through
+the `tsconfig.json` path aliases (e.g. `@drincs/pixi-vn/canvas`) or `../src`, never the bare
+`@drincs/pixi-vn` specifier: that one resolves to the built `dist/`, which exists only locally.
 
 `vitest.config.ts` runs tests under `jsdom` with `tests/setup.ts` / `tests/webaudio-setup.ts`, so DOM
 and Web Audio APIs are available without a real browser — most modules, including a good part of

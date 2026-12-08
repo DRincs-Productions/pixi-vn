@@ -1,4 +1,4 @@
-import { fromAnimeAnimation, fromAnimeSequence } from "@drincs/pixi-vn";
+import { fromAnimeAnimation, fromAnimeSequence } from "@drincs/pixi-vn/animejs";
 import { toAnimeKeyframes, toAnimePosition, toAnimeTiming } from "@animejs/interfaces/AnimationOptions";
 import { describe, expect, it } from "vitest";
 
