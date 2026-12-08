@@ -534,6 +534,25 @@ describe("canvas.animate (through Anime.js)", () => {
         expect(elements.a.scale.x).toBe(2);
     });
 
+    test("a later segment animating the same property starts from where the previous one ended", () => {
+        const { advance } = useManualDriver();
+        canvas.animate("a", [
+            [{ x: 100 }, { duration: 1, ease: "linear" }],
+            [{ scaleX: -1 }, { duration: 0.2, ease: "linear" }],
+            [{ x: 0 }, { duration: 1, ease: "linear" }],
+        ]);
+        advance(1000);
+        expect(elements.a.x).toBe(100);
+        advance(250);
+        expect(elements.a.scale.x).toBe(-1);
+        advance(450);
+        // Half way back, not already at the end.
+        expect(elements.a.x).toBeGreaterThan(30);
+        expect(elements.a.x).toBeLessThan(70);
+        advance(700);
+        expect(elements.a.x).toBe(0);
+    });
+
     test("keyframes with their own duration (timedKeyframes) reach each value at its offset", () => {
         const { advance } = useManualDriver();
         canvas.animate(

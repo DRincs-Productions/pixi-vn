@@ -288,8 +288,22 @@ export default class AnimejsTicker implements Ticker<TArgs> {
      * A stand-in for the canvas element with the given alias that Anime.js can animate as a plain object: reads and
      * writes go to the element, found again by alias on every access, so the animation survives the element being
      * replaced (for example by a transition).
+     *
+     * There is one stand-in per alias, shared by every step of a sequence: Anime.js chains the tweens of the same
+     * property only on the same object, so a later step that animates it again starts from where the previous one
+     * ended instead of from the value read when the animation was created.
      */
     private createItem(alias: string): CanvasBaseInterface<any> {
+        let item = this.items.get(alias);
+        if (!item) {
+            item = this.createItemProxy(alias);
+            this.items.set(alias, item);
+        }
+        return item;
+    }
+    private readonly items = new Map<string, CanvasBaseInterface<any>>();
+
+    private createItemProxy(alias: string): CanvasBaseInterface<any> {
         const read = (target: any, p: string) => {
             const axis = axisProperties[p];
             return axis ? target[axis[0]]?.[axis[1]] : target[p];
