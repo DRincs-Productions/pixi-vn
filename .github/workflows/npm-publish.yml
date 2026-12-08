@@ -29,7 +29,7 @@ jobs:
       matrix:
         node-version: ["20.19.0", "22.18.0", "24"]
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - name: setup bun
         uses: oven-sh/setup-bun@v2
 
@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'push'
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - name: setup bun
         uses: oven-sh/setup-bun@v2
 
@@ -68,7 +68,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - uses: ncipollo/release-action@v1
         with:
           body: |
@@ -122,7 +122,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
 
       - name: setup bun
         uses: oven-sh/setup-bun@v2
