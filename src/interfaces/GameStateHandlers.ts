@@ -31,3 +31,10 @@ export interface OnRestoreGameStateOptions {
      */
     timing?: GameStateHookTiming;
 }
+
+/**
+ * Handler registered with `Game.addOnClear`. It runs synchronously every time `Game.clear` resets
+ * the game (including at the beginning of `Game.start`), after the built-in modules have been
+ * cleared, so an external library can reset its own state too.
+ */
+export type OnClearHandler = () => void;

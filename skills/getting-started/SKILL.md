@@ -145,6 +145,7 @@ imports in a project is fine. Details in `setup.md`.
 | --- | --- |
 | `Game.start(label, props)` | Clear everything and start the story from a label. |
 | `Game.clear()` | Reset storage, canvas, sound, narration and history (e.g. back to the main menu). |
+| `Game.addOnClear` | Reset your own (or a library's) state whenever `Game.clear()`/`Game.start()` resets the game — see `pixi-vn-saves`. |
 | `Game.onEnd(handler)` | Runs when there is no step/label left to continue into. |
 | `Game.addOnError(handler)` / `Game.removeOnError(handler)` | Error handlers, stackable; check `error instanceof PixiError` and `error.code` (e.g. `"unregistered_asset"`, `"obsolete_save"`, `"unregistered_element"`). `drawCanvasErrorHandler()` draws a placeholder for broken canvas elements. |
 | `Game.onNavigate(fn)` | The app's router function, used e.g. on `onEnd` and when loading a save. |

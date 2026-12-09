@@ -278,8 +278,13 @@ export namespace Game {
         return await canvasUtils.canvas.init(element, options, devtoolsOptions);
     }
 
+    // Plain module-level array, like the save-state hook registries below.
+    const onClearHandlers: pixivninterface.OnClearHandler[] = [];
+
     /**
      * Clear all game data. This function is used to reset the game.
+     * It is also called at the beginning of {@link start}. Handlers registered with
+     * {@link addOnClear} run after the built-in modules have been cleared.
      */
     export function clear() {
         storageUtils.storage.clear();
@@ -289,6 +294,46 @@ export namespace Game {
         soundUtils.sound.clear();
         narrationUtils.narration.clear();
         historyUtils.stepHistory.clear();
+        // Snapshot so (un)registrations made by a handler don't affect the current run.
+        for (const handler of onClearHandlers.slice()) {
+            handler();
+        }
+    }
+
+    /**
+     * Register a handler that runs every time {@link clear} resets the game, including when a new
+     * game begins with {@link start}. Use it to reset state that your game or an external library
+     * keeps outside Pixi'VN's modules. Handlers are synchronous and run in registration order,
+     * after the built-in modules have been cleared; an error thrown by a handler is propagated to
+     * the {@link clear} caller.
+     *
+     * {@link restoreGameState} does not call {@link clear}: reset or replace that state in an
+     * {@link addOnRestoreGameState} handler.
+     * @param handler The handler to register.
+     * @returns A function that removes the handler (same as {@link removeOnClear}).
+     * @example
+     * ```ts
+     * Game.addOnClear(() => {
+     *     myLibrary.reset();
+     * });
+     * ```
+     */
+    export function addOnClear(handler: pixivninterface.OnClearHandler) {
+        onClearHandlers.push(handler);
+        return () => removeOnClear(handler);
+    }
+
+    /**
+     * Remove a handler previously registered with {@link addOnClear}. Other handlers stay
+     * registered.
+     * @param handler The handler to remove.
+     */
+    export function removeOnClear(handler: pixivninterface.OnClearHandler) {
+        for (let i = onClearHandlers.length - 1; i >= 0; i--) {
+            if (onClearHandlers[i] === handler) {
+                onClearHandlers.splice(i, 1);
+            }
+        }
     }
 
     // Save-state hook registries. Plain module-level arrays (no dependency on Game.init() or on

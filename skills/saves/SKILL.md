@@ -83,6 +83,27 @@ Game.addOnRestoreGameState(() => myLibrary.refresh(), { timing: "after" });
   `OnRestoreGameStateOptions`, `GameStateHookTiming`.
 - Make custom properties optional (`?`) — saves created before the library was added won't have them.
 
+## Resetting custom state on a new game (`Game.addOnClear`)
+
+Available since `@drincs/pixi-vn` 1.10.2.
+
+The restore hooks don't fire when the game is reset. `Game.clear()` resets storage, canvas, sound,
+narration and history, and `Game.start()` calls it before the first step of a new game. State kept
+outside Pixi'VN's modules must be reset with `Game.addOnClear`:
+
+```ts
+const dispose = Game.addOnClear(() => myLibrary.reset());
+// later: dispose(), or Game.removeOnClear(handler)
+```
+
+- Handlers are **synchronous**, run in registration order after the built-in modules are cleared, and
+  an error thrown by one propagates to the `Game.clear()` / `Game.start()` caller.
+- `Game.restoreGameState` does **not** call `Game.clear()`, so these handlers don't run on load: reset
+  the state in an `addOnRestoreGameState` handler too, for saves that don't contain it
+  (e.g. `myLibrary.load(state.myLibraryData ?? defaults)`).
+- Data kept in `storage` needs none of these hooks: it is already cleared, saved and restored.
+- Handler type: `OnClearHandler`, exported from the root.
+
 ## Loading a save after a game update
 
 Available since `@drincs/pixi-vn` 1.9.10.
