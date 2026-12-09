@@ -151,6 +151,7 @@ imports in a project is fine. Details in `setup.md`.
 | `Game.onNavigate(fn)` | The app's router function, used e.g. on `onEnd` and when loading a save. |
 | `Game.exportGameState()` / `Game.restoreGameState(data)` / `Game.jsonToGameState(json)` | Save/load — see `pixi-vn-saves`. |
 | `Game.addOnExportGameState` / `Game.addOnRestoreGameState` | Extend or migrate saves — see `pixi-vn-saves`. |
+| `Game.addOnExportGameStepState` / `Game.addOnRestoreGameStepState` | Rewind your own state when the player goes back — see `pixi-vn-saves`. |
 | `Game.onStepStart`, `Game.onStepEnd`, `Game.onLoadingLabel`, `Game.onLabelStarting`, `Game.onLabelClosing` | Narration lifecycle hooks (`onLoadingLabel` is where a label background-loads its asset bundle — see `pixi-vn-assets`). |
 | `Game.addOnPreContinue(handler)` | Runs before every "continue" (e.g. auto-save). |
 | `Game.testing` | Devtools bridge for agents/scripts — see `pixi-vn-testing`. |

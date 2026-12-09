@@ -65,6 +65,7 @@ import * as soundUtils from "@drincs/pixi-vn/sound";
 import * as storageUtils from "@drincs/pixi-vn/storage";
 import { tickers } from "@drincs/pixi-vn/tickers";
 import { GameWorkerManager } from "@drincs/pixi-vn/worker";
+import type { GameStepState } from "@drincs/pixi-vn";
 import type { Devtools } from "@pixi/devtools";
 import { CANVAS_APP_GAME_LAYER_ALIAS, PIXIVN_VERSION } from "./constants";
 import { createGameTesting } from "./core/testing";
@@ -165,7 +166,7 @@ export namespace Game {
                 const canvasData = canvasUtils.canvas.isInitialized
                     ? canvasUtils.canvas.export()
                     : {};
-                return {
+                const state: GameStepState = {
                     path: getGamePath(),
                     storage: await storageUtils.storage.export(),
                     canvas: canvasData,
@@ -173,8 +174,11 @@ export namespace Game {
                     labelIndex: narrationUtils.NarrationManagerStatic.currentLabelStepIndex || 0,
                     openedLabels: narrationUtils.narration.labels.opened,
                 };
+                await runOnExportGameStepState(state);
+                return state;
             },
             restoreGameStepState: async (state, navigate) => {
+                await runOnRestoreGameStepState(state, "before");
                 historyUtils.HistoryManagerStatic._originalStepData = state;
                 // Storage first: labels whose steps are generated from game state need it to
                 // compute the step sha1s used to relocate steps moved by a game update.
@@ -192,6 +196,7 @@ export namespace Game {
                     logger.error("Error restoring game step state:", e);
                 }
                 await navigate(state.path);
+                await runOnRestoreGameStepState(state, "after");
             },
             // narration
             getStepCounter: () => narrationUtils.narration.stepCounter,
@@ -437,6 +442,122 @@ export namespace Game {
         for (const entry of onRestoreGameStateHandlers.slice()) {
             if (entry.timing === timing) {
                 await entry.handler(data);
+            }
+        }
+    }
+
+    // Step-state hook registries: like the save-state ones, but run on the state of every step
+    // recorded in (or restored from) the go-back history.
+    const onExportGameStepStateHandlers: pixivninterface.OnExportGameStepStateHandler[] = [];
+    const onRestoreGameStepStateHandlers: {
+        handler: pixivninterface.OnRestoreGameStepStateHandler;
+        timing: pixivninterface.GameStateHookTiming;
+    }[] = [];
+
+    /**
+     * Register a handler that runs every time the state of a step is recorded in the go-back
+     * history. It receives the step state and can add properties to it: they are then rewound by
+     * `stepHistory.back` like the storage, and passed back to the handlers registered with
+     * {@link addOnRestoreGameStepState}. Use it for state kept outside Pixi'VN's modules that must
+     * follow the narration; to also save it, register an {@link addOnExportGameState} handler too.
+     *
+     * Write a copy of the data (e.g. with `createExportableElement`): step states are kept and
+     * diffed by the history, so they must not share references with live data. Handlers may be
+     * async and run in registration order.
+     *
+     * Combine it with TypeScript module augmentation of the `GameStepStateData` interface to type
+     * the custom properties.
+     * @param handler The handler to register.
+     * @returns A function that removes the handler (same as {@link removeOnExportGameStepState}).
+     * @example
+     * ```ts
+     * declare module "@drincs/pixi-vn" {
+     *     interface GameStepStateData {
+     *         myLibraryData?: { score: number };
+     *     }
+     * }
+     *
+     * Game.addOnExportGameStepState((state) => {
+     *     state.myLibraryData = createExportableElement(myLibrary.getData());
+     * });
+     * ```
+     */
+    export function addOnExportGameStepState(
+        handler: pixivninterface.OnExportGameStepStateHandler,
+    ) {
+        onExportGameStepStateHandlers.push(handler);
+        return () => removeOnExportGameStepState(handler);
+    }
+
+    /**
+     * Remove a handler previously registered with {@link addOnExportGameStepState}. Other handlers
+     * stay registered.
+     * @param handler The handler to remove.
+     */
+    export function removeOnExportGameStepState(
+        handler: pixivninterface.OnExportGameStepStateHandler,
+    ) {
+        for (let i = onExportGameStepStateHandlers.length - 1; i >= 0; i--) {
+            if (onExportGameStepStateHandlers[i] === handler) {
+                onExportGameStepStateHandlers.splice(i, 1);
+            }
+        }
+    }
+
+    /**
+     * Register a handler that runs every time going back (`stepHistory.back`) restores the state
+     * of an earlier step. It receives that step state, so it can read back the data added by an
+     * {@link addOnExportGameStepState} handler. Keep a copy of what you read
+     * (e.g. with `createExportableElement`): the step state stays in use by the history.
+     * @param handler The handler to register.
+     * @param options `timing`: `"before"` (default) runs the handler before the storage, canvas
+     * and sound are restored; `"after"` runs it once they are restored and navigation has completed.
+     * @returns A function that removes the handler (same as {@link removeOnRestoreGameStepState}).
+     * @example
+     * ```ts
+     * Game.addOnRestoreGameStepState((state) => {
+     *     myLibrary.restore(createExportableElement(state.myLibraryData ?? myLibrary.defaults));
+     * });
+     * ```
+     */
+    export function addOnRestoreGameStepState(
+        handler: pixivninterface.OnRestoreGameStepStateHandler,
+        options: pixivninterface.OnRestoreGameStateOptions = {},
+    ) {
+        onRestoreGameStepStateHandlers.push({ handler, timing: options.timing ?? "before" });
+        return () => removeOnRestoreGameStepState(handler);
+    }
+
+    /**
+     * Remove a handler previously registered with {@link addOnRestoreGameStepState}, whatever its
+     * timing. Other handlers stay registered.
+     * @param handler The handler to remove.
+     */
+    export function removeOnRestoreGameStepState(
+        handler: pixivninterface.OnRestoreGameStepStateHandler,
+    ) {
+        for (let i = onRestoreGameStepStateHandlers.length - 1; i >= 0; i--) {
+            if (onRestoreGameStepStateHandlers[i].handler === handler) {
+                onRestoreGameStepStateHandlers.splice(i, 1);
+            }
+        }
+    }
+
+    async function runOnExportGameStepState(state: GameStepState) {
+        // Snapshot so (un)registrations made by a handler don't affect the current run.
+        for (const handler of onExportGameStepStateHandlers.slice()) {
+            await handler(state as pixivninterface.GameStepStateData);
+        }
+    }
+
+    async function runOnRestoreGameStepState(
+        state: GameStepState,
+        timing: pixivninterface.GameStateHookTiming,
+    ) {
+        // Snapshot so (un)registrations made by a handler don't affect the current run.
+        for (const entry of onRestoreGameStepStateHandlers.slice()) {
+            if (entry.timing === timing) {
+                await entry.handler(state as pixivninterface.GameStepStateData);
             }
         }
     }

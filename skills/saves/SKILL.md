@@ -102,6 +102,45 @@ const dispose = Game.addOnClear(() => myLibrary.reset());
   the state in an `addOnRestoreGameState` handler too, for saves that don't contain it
   (e.g. `myLibrary.load(state.myLibraryData ?? defaults)`).
 - Data kept in `storage` needs none of these hooks: it is already cleared, saved and restored.
+
+## Rewinding custom state when going back (`Game.addOnExportGameStepState`)
+
+Available since `@drincs/pixi-vn` 1.10.3.
+
+The save hooks don't fire when the player goes back: `stepHistory.back` restores only the step
+state recorded by the history (storage, canvas, sound, opened labels). State kept outside
+Pixi'VN's modules that must follow the narration needs the step hooks too:
+
+```ts
+import { createExportableElement, Game, type GameState, type GameStepStateData } from "@drincs/pixi-vn";
+
+declare module "@drincs/pixi-vn" {
+    interface GameState {
+        myLibraryData?: { score: number };
+    }
+    interface GameStepStateData {
+        myLibraryData?: { score: number };
+    }
+}
+
+const exportData = (state: GameState | GameStepStateData) => {
+    state.myLibraryData = createExportableElement(myLibrary.getData());
+};
+const restoreData = (state: GameState | GameStepStateData) => {
+    myLibrary.load(createExportableElement(state.myLibraryData ?? defaults));
+};
+Game.addOnExportGameState(exportData); // saves
+Game.addOnRestoreGameState(restoreData);
+Game.addOnExportGameStepState(exportData); // every step recorded in the history
+Game.addOnRestoreGameStepState(restoreData); // every step restored by stepHistory.back
+Game.addOnClear(() => myLibrary.reset());
+```
+
+- Write and read a **copy** (`createExportableElement`): the history keeps and diffs step states.
+- `addOnRestoreGameStepState` accepts `{ timing: "after" }` (after storage/canvas/sound and navigation).
+- Same ordering, async and disposer rules as the save hooks; `Game.removeOnExportGameStepState` /
+  `Game.removeOnRestoreGameStepState` unregister. Types: `OnExportGameStepStateHandler`,
+  `OnRestoreGameStepStateHandler`.
 - Handler type: `OnClearHandler`, exported from the root.
 
 ## Loading a save after a game update
