@@ -46,7 +46,7 @@ function editorAnimation<T>(target: TargetsParam, animate: (target: TargetsParam
     return animate(target, {
         id: "Playground triangle lift",
         y: 180,
-        duration: 1200,
+        duration: 1.2,
         ease: "linear",
         autoplay: false,
     });
@@ -60,10 +60,10 @@ function editorSequence<T>(
         label(label: string, position: TimelinePosition): unknown;
     },
 ) {
-    tl.add(first, { id: "Slide orange triangle", x: 360, duration: 600, ease: "linear" });
-    tl.label("spin", 600);
-    tl.add(first, { id: "Turn orange triangle", angle: 90, duration: 400 }, "spin");
-    tl.add(second, { id: "Turn green triangle", angle: -90, duration: 700 }, "spin+=100");
+    tl.add(first, { id: "Slide orange triangle", x: 360, duration: 0.6, ease: "linear" });
+    tl.label("spin", 0.6);
+    tl.add(first, { id: "Turn orange triangle", angle: 90, duration: 0.4 }, "spin");
+    tl.add(second, { id: "Turn green triangle", angle: -90, duration: 0.7 }, "spin+=0.1");
 }
 
 registerTestLabel(
@@ -244,16 +244,16 @@ registerTestLabel(
             const shrinkB = animate(spriteB.scale, {
                 x: 0.5,
                 y: 0.5,
-                duration: 800,
+                duration: 0.8,
                 ease: "inOutQuad",
                 autoplay: false,
             });
             timeline([
-                { targets: spriteA, parameters: { x: canvas.width * 0.5, duration: 800, ease: "inOutQuad" } },
+                { targets: spriteA, parameters: { x: canvas.width * 0.5, duration: 0.8, ease: "inOutQuad" } },
                 { label: "spin" },
                 {
                     targets: spriteA,
-                    parameters: { rotation: Math.PI * 2, duration: 800, ease: "linear" },
+                    parameters: { rotation: Math.PI * 2, duration: 0.8, ease: "linear" },
                     position: "spin",
                 },
                 { sync: shrinkB, position: "spin" },
@@ -262,8 +262,8 @@ registerTestLabel(
                         spriteB.tint = 0xff0000;
                     },
                 },
-                { timer: { duration: 500 } },
-                { targets: spriteA, parameters: { x: canvas.width * 0.3, duration: 800, ease: "inOutQuad" } },
+                { timer: { duration: 0.5 } },
+                { targets: spriteA, parameters: { x: canvas.width * 0.3, duration: 0.8, ease: "inOutQuad" } },
             ]);
             narration.dialogue = {
                 text: "Expected: A moves to the center, then A spins once while B shrinks to half, B turns red, a 0.5 s pause, A moves back left (about 2.9 s in all). Not saved by Pixi'VN. Close this label to go back to the menu.",
@@ -375,7 +375,7 @@ registerTestLabel(
         () => {
             const sprite = canvas.find(b);
             if (sprite) {
-                animate(sprite, { rotation: Math.PI * 2, duration: 1500, ease: "linear" });
+                animate(sprite, { rotation: Math.PI * 2, duration: 1.5, ease: "linear" });
             }
             narration.dialogue = {
                 text: "A raw animate() (not saved by Pixi'VN) rotates the second triangle through the same driver. Close this label to go back to the menu; the driver is left in 'pixi-auto' mode.",

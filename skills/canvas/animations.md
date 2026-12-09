@@ -11,7 +11,8 @@ so it can be saved/restored — this is why you should prefer `canvas.animate` (
 helpers) over driving PixiJS directly with your own `requestAnimationFrame` loop. Keyframes and
 options must be plain data (no functions), since they are saved. A keyframe can also be a list of
 tweens with their own timing, e.g. `{ alpha: [{ to: 1, duration: 0.2 }, { to: 0, duration: 0.8 }] }`.
-Pixi'VN converts every time (options, tweens, positions) to the milliseconds of Anime.js.
+Pixi'VN sets the Anime.js engine to seconds (`engine.timeUnit = "s"`), so every time (options, tweens,
+positions) is passed to Anime.js as written. Do not set the engine back to milliseconds.
 
 `canvas.animate` also has a **sequence** form: the second argument is an array of segments,
 `[keyframes]` or `[keyframes, options]`, played one after the other. A segment's options are its
@@ -31,8 +32,8 @@ Who advances the Anime.js engine is chosen with `Game.init`'s `animationDriver` 
 default, uses a PixiJS ticker). For UI that is _not_ part of the saved scene graph (e.g. a PixiJS UI
 overlay), import the raw `animate`/`createTimeline`/`timeline` from `@drincs/pixi-vn/animejs` instead
 — they skip the save-state bookkeeping, can use callbacks, and run on the same engine. They are
-wrappers around native Anime.js, so their times are in **milliseconds** with the default engine
-time unit. Native `animate(target, parameters)` puts animated properties and playback settings
+wrappers around native Anime.js and, like any Anime.js code in the game, take times in **seconds**
+because Pixi'VN sets the engine time unit. Native `animate(target, parameters)` puts animated properties and playback settings
 in the same object. Pixi'VN takes the keyframes and options as separate arguments, accepts
 registered canvas aliases, and tracks playback in saves and history. Use
 `animejs.sequence(steps, options)` from `@drincs/pixi-vn/animejs` for a tracked timeline with
@@ -60,31 +61,32 @@ import { animejs } from "@drincs/pixi-vn/animejs";
 const { keyframes, options } = fromAnimeAnimation({
   id: "Hero entrance",
   x: [0, 200],
-  duration: 800,
-  delay: 150,
+  duration: 0.8,
+  delay: 0.15,
   ease: "outQuad",
 });
-canvas.animate("hero", keyframes, options); // duration: 0.8, delay: 0.15
+canvas.animate("hero", keyframes, options); // keyframes: { x: [0, 200] }, options: { duration: 0.8, delay: 0.15, ease: "outQuad" }
 
 const sequence = fromAnimeSequence([
   {
     target: "hero",
-    parameters: { x: 200, duration: 800 },
+    parameters: { x: 200, duration: 0.8 },
     position: 0,
   },
-  { label: "reveal", position: 850 },
+  { label: "reveal", position: 0.85 },
   {
     target: "companion",
-    parameters: { alpha: [0, 1], duration: 300 },
-    position: "reveal+=100",
+    parameters: { alpha: [0, 1], duration: 0.3 },
+    position: "reveal+=0.1",
   },
 ]);
 animejs.sequence(sequence.steps, sequence.options);
 ```
 
-Provide Pixi'VN aliases for timeline targets. The converters drop the authoring `id` and convert
-timing fields, nested tween timing and timeline positions from milliseconds to seconds. Property
-values and unitless position multipliers stay as written. For a timeline whose steps all animate
+Provide Pixi'VN aliases for timeline targets. The converters drop the authoring `id`, split the
+animated properties from the playback settings, and reject values that cannot be saved (functions,
+class instances). Times stay as written: the editor and Pixi'VN share the same engine, which works
+in seconds. For a timeline whose steps all animate
 the same target set and have no labels, each converted animation step also maps to a
 `canvas.animate` segment as `[step.keyframes, { ...step.options, position: step.position }]`.
 Pass the converted timeline options as the third argument.

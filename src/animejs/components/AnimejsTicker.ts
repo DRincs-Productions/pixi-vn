@@ -19,9 +19,7 @@ import {
     type SequenceStep,
     splitOptions,
     toAnimeKeyframes,
-    toAnimePosition,
     toAnimeTiming,
-    toMs,
 } from "../interfaces/AnimationOptions";
 
 type Playback = JSAnimation | Timeline;
@@ -48,7 +46,10 @@ interface TArgs extends TickerArgs {
      * starts from the same values instead of the ones the elements have now.
      */
     startState?: object;
-    /** The time (in milliseconds, the Anime.js unit: it is internal) the animation had reached when it was saved. */
+    /**
+     * The time the animation had reached when it was saved. It is internal and stays in **milliseconds** (the unit of
+     * the saves of v1.10.x) even though the engine works in seconds.
+     */
     time?: number;
 }
 
@@ -139,7 +140,8 @@ export default class AnimejsTicker implements Ticker<TArgs> {
                 filterRef = { ...filterRef, index };
             }
         }
-        return { ...this._args, filterRef, time: this.savedTime() };
+        const time = this.savedTime();
+        return { ...this._args, filterRef, time: time === undefined ? undefined : time * 1000 };
     }
 
     /**
@@ -157,8 +159,8 @@ export default class AnimejsTicker implements Ticker<TArgs> {
             return time;
         }
         const options = this._args.options || {};
-        const delay = toMs(options.delay ?? 0);
-        const loopDelay = toMs(options.loopDelay ?? 0);
+        const delay = options.delay ?? 0;
+        const loopDelay = options.loopDelay ?? 0;
         const alternate = options.alternate;
         const cycle = (animation.iterationDuration + loopDelay) * (alternate ? 2 : 1);
         if (!(cycle > 0) || !Number.isFinite(cycle) || time <= delay) {
@@ -179,7 +181,7 @@ export default class AnimejsTicker implements Ticker<TArgs> {
             const timeline = createTimeline({ ...common, onComplete } as any);
             for (const step of this._args.sequence) {
                 if ("label" in step) {
-                    timeline.label(step.label, toAnimePosition(step.position) as any);
+                    timeline.label(step.label, step.position as any);
                     continue;
                 }
                 const { target, keyframes, options, position } = step as SequenceAnimation;
@@ -187,7 +189,7 @@ export default class AnimejsTicker implements Ticker<TArgs> {
                 timeline.add(
                     aliases.map((alias) => this.createItem(alias)) as any,
                     { ...toAnimeKeyframes(keyframes), ...toAnimeTiming(options) } as any,
-                    toAnimePosition(position) as any,
+                    position as any,
                 );
             }
             return timeline;
@@ -221,7 +223,7 @@ export default class AnimejsTicker implements Ticker<TArgs> {
             const animation = this.build();
             if (typeof this._args.time === "number") {
                 // Restoring: jump to the saved time without firing callbacks.
-                animation.seek(this._args.time, true);
+                animation.seek(this._args.time / 1000, true);
             }
             this._animation = trackAnimation(animation, false);
         }

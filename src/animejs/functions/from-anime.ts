@@ -1,11 +1,9 @@
 import type { TimelinePosition, TimerOptions } from "animejs";
-import {
-    type AnimationOptions,
-    type Keyframes,
-    type SequenceOptions,
-    type SequenceStep,
-    scaleTimelinePosition,
-    timeKeys,
+import type {
+    AnimationOptions,
+    Keyframes,
+    SequenceOptions,
+    SequenceStep,
 } from "@animejs/interfaces/AnimationOptions";
 
 const timerKeys = {
@@ -23,7 +21,7 @@ const timerKeys = {
     priority: true,
 } satisfies Record<keyof TimerOptions, true>;
 
-/** An Anime.js timeline animation or label with its original position in milliseconds. */
+/** An Anime.js timeline animation or label, with its position as written in the Anime.js source. */
 export type AnimeSequenceStep =
     | {
           target: string | string[];
@@ -61,29 +59,18 @@ function convertValue(value: unknown, path: string, ancestors = new Set<object>(
     const result = Object.fromEntries(
         Object.entries(value).map(([key, item]) => [
             key,
-            convertParameter(key, item, `${path}.${key}`, ancestors),
+            convertValue(item, `${path}.${key}`, ancestors),
         ]),
     );
     ancestors.delete(value);
     return result;
 }
 
-function convertParameter(
-    key: string,
-    value: unknown,
-    path: string,
-    ancestors?: Set<object>,
-): unknown {
-    if (timeKeys.has(key) && value !== undefined) {
-        if (typeof value !== "number" || !Number.isFinite(value)) {
-            throw new TypeError(`Expected a time in milliseconds at ${path}`);
-        }
-        return value / 1000;
-    }
-    return convertValue(value, path, ancestors);
-}
-
-/** Converts flat, declarative Anime.js parameters into keyframes and options for `canvas.animate`. */
+/**
+ * Splits flat, declarative Anime.js parameters into keyframes and options for `canvas.animate`. Times are kept as
+ * they are: the engine works in seconds, in Anime.js code as in Pixi'VN.
+ * @throws {TypeError} when a value is not plain, JSON-serializable data (a function, a class instance, a cycle).
+ */
 export function fromAnimeAnimation(parameters: Readonly<Record<string, unknown>>): {
     keyframes: Keyframes;
     options: AnimationOptions;
@@ -101,12 +88,12 @@ export function fromAnimeAnimation(parameters: Readonly<Record<string, unknown>>
             Object.hasOwn(timerKeys, key) || key === "ease" || key === "spring"
                 ? options
                 : keyframes;
-        destination.push([key, convertParameter(key, value, key)]);
+        destination.push([key, convertValue(value, key)]);
     }
     return { keyframes: Object.fromEntries(keyframes), options: Object.fromEntries(options) };
 }
 
-/** Converts declarative Anime.js timeline steps and playback settings for `animejs.sequence`. */
+/** Converts declarative Anime.js timeline steps and playback settings for `animejs.sequence`; positions are kept. */
 export function fromAnimeSequence(
     steps: readonly AnimeSequenceStep[],
     parameters: Readonly<Record<string, unknown>> = {},
@@ -125,12 +112,9 @@ export function fromAnimeSequence(
                 typeof position !== "string" &&
                 (typeof position !== "number" || !Number.isFinite(position))
             ) {
-                throw new TypeError(
-                    "Expected a timeline position in milliseconds or a position string",
-                );
+                throw new TypeError("Expected a timeline position in seconds or a position string");
             }
-            const placement =
-                position === undefined ? {} : { position: scaleTimelinePosition(position, 0.001) };
+            const placement = position === undefined ? {} : { position };
             if ("label" in step) {
                 return { label: step.label, ...placement };
             }

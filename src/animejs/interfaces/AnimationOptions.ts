@@ -15,7 +15,7 @@ import {
  * The [Anime.js timer options](https://animejs.com/documentation/timer/timer-playback-settings) Pixi'VN accepts
  * (`loop`, `loopDelay`, `alternate`, `reversed`, `playbackRate`, `priority`, ...), restricted to plain,
  * JSON-serializable data so a running animation can be saved and restored. Times are in **seconds**, like everywhere
- * else in Pixi'VN (Pixi'VN converts them to the milliseconds of Anime.js).
+ * else in Pixi'VN (the Anime.js engine is set to seconds).
  */
 export type TimingOptions = Omit<TimerOptions, "duration" | "delay" | "autoplay" | "loopDelay"> & {
     /** Duration of one iteration, in seconds. */
@@ -110,14 +110,6 @@ export function splitOptions(options: AnimationOptions | undefined): {
     };
 }
 
-/** Pixi'VN times are in seconds, Anime.js times in milliseconds. */
-export function toMs<V>(value: V): V {
-    return (typeof value === "number" ? value * 1000 : value) as V;
-}
-
-/** The time parameters that Pixi'VN takes in seconds and Anime.js in milliseconds. */
-export const timeKeys = new Set(["duration", "delay", "loopDelay"]);
-
 function toAnimeEase(ease: TimingOptions["ease"]): unknown {
     if (Array.isArray(ease)) {
         return cubicBezier(...ease);
@@ -130,15 +122,14 @@ function toAnimeEase(ease: TimingOptions["ease"]): unknown {
     return ease;
 }
 
-/** Converts the serializable timing options (times in seconds) to Anime.js parameters (times in milliseconds). */
+/**
+ * Converts the serializable timing options to Anime.js parameters: `spring` and a cubic Bézier `ease` array become
+ * Anime.js eases. Times need no conversion: the engine works in seconds (see `engine.timeUnit` in the driver).
+ */
 export function toAnimeTiming(options: TimingOptions = {}): Record<string, unknown> {
-    const { spring: springOptions, ease, loop, ...rest } = options;
-    const params: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(rest)) {
-        params[key] = timeKeys.has(key) ? toMs(value) : value;
-    }
+    const { spring: springOptions, ease, loop, ...params } = options as TimingOptions & Record<string, unknown>;
     if (springOptions) {
-        params.ease = spring({ ...springOptions, duration: toMs(springOptions.duration) });
+        params.ease = spring(springOptions);
     } else if (ease !== undefined) {
         params.ease = toAnimeEase(ease);
     }
@@ -150,9 +141,8 @@ export function toAnimeTiming(options: TimingOptions = {}): Record<string, unkno
 }
 
 /**
- * Converts the keyframes to Anime.js parameters: the times of the tweens they contain (for example
- * `{ alpha: [{ to: 1, duration: 0.2 }, { to: 0, duration: 0.8 }] }`) go from seconds to milliseconds, and a cubic
- * Bézier `ease` array becomes an Anime.js ease.
+ * Converts the keyframes to Anime.js parameters: a cubic Bézier `ease` array inside a tween (for example
+ * `{ alpha: [{ to: 1, ease: [0.7, 0.1, 0.5, 0.9] }] }`) becomes an Anime.js ease.
  */
 export function toAnimeKeyframes(keyframes: Record<string, unknown> | undefined): Record<string, unknown> {
     const convert = (value: unknown): unknown => {
@@ -162,44 +152,12 @@ export function toAnimeKeyframes(keyframes: Record<string, unknown> | undefined)
         if (value === null || typeof value !== "object") {
             return value;
         }
-        const result: Record<string, unknown> = {};
-        for (const [key, item] of Object.entries(value)) {
-            if (timeKeys.has(key)) {
-                result[key] = toMs(item);
-            } else if (key === "ease") {
-                result[key] = toAnimeEase(item as TimingOptions["ease"]);
-            } else {
-                result[key] = convert(item);
-            }
-        }
-        return result;
+        return Object.fromEntries(
+            Object.entries(value).map(([key, item]) => [
+                key,
+                key === "ease" ? toAnimeEase(item as TimingOptions["ease"]) : convert(item),
+            ]),
+        );
     };
     return convert(keyframes ?? {}) as Record<string, unknown>;
-}
-
-/**
- * Converts a time position (in seconds) to the Anime.js one (in milliseconds): `1.5` → `1500`, `"+=0.5"` → `"+=500"`,
- * `"<<-=0.2"` → `"<<-=200"`. Labels, `"<"`, `"<<"` and multipliers (`"*=0.5"`) are kept.
- */
-export function toAnimePosition(position: TimelinePosition | undefined): TimelinePosition | undefined {
-    return scaleTimelinePosition(position, 1000);
-}
-
-export function scaleTimelinePosition(
-    position: TimelinePosition | undefined,
-    factor: number,
-): TimelinePosition | undefined {
-    if (typeof position === "number") {
-        return position * factor;
-    }
-    if (typeof position === "string") {
-        if (position.trim() && Number.isFinite(Number(position))) {
-            return Number(position) * factor;
-        }
-        return position.replace(
-            /([+-]=)([+-]?\d*\.?\d+(?:e[+-]?\d+)?)$/i,
-            (_, operator: string, value: string) => `${operator}${Number(value) * factor}`,
-        );
-    }
-    return position;
 }
