@@ -8,7 +8,6 @@ export {
     trackAnimation,
 } from "./driver";
 export type { DriverConfig, DriverMode } from "./driver";
-export { fromAnimeAnimation, fromAnimeSequence, type AnimeSequenceStep } from "./functions/from-anime";
 export type {
     AnimationOptions,
     AnimationParameters,

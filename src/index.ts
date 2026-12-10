@@ -1,11 +1,6 @@
-export {
-    fromAnimeAnimation,
-    fromAnimeSequence,
-} from "@drincs/pixi-vn/animejs";
 export type {
     AnimationOptions,
     AnimationParameters,
-    AnimeSequenceStep,
     DriverConfig,
     DriverMode,
     Keyframes,

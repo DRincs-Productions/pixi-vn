@@ -1,20 +1,10 @@
 import {
     animate,
     animejs,
-    fromAnimeAnimation,
-    fromAnimeSequence,
     getAnimejsDriver,
     setAnimejsDriver,
     timeline,
 } from "@drincs/pixi-vn/animejs";
-import {
-    animate as nativeAnimate,
-    createTimeline,
-    type AnimationParams,
-    type TargetsParam,
-    type TimelinePosition,
-} from "animejs";
-import type { AnimeSequenceStep } from "@drincs/pixi-vn/animejs";
 import { Assets, canvas, showImage } from "@drincs/pixi-vn/canvas";
 import { narration } from "@drincs/pixi-vn/narration";
 import { default as PIXI } from "@drincs/pixi-vn/pixi.js";
@@ -41,74 +31,16 @@ async function showTargets() {
     await showImage(b, undefined, { x: canvas.width * 0.7, y: canvas.height / 2, anchor: 0.5 });
 }
 
-// Keep the literal at the call so AnimatorKit can save its edits here.
-function editorAnimation<T>(target: TargetsParam, animate: (target: TargetsParam, params: AnimationParams) => T) {
-    return animate(target, {
-        id: "Playground triangle lift",
-        y: 180,
-        duration: 1.2,
-        ease: "linear",
-        autoplay: false,
-    });
-}
-
-function editorSequence<T>(
-    first: T,
-    second: T,
-    tl: {
-        add(target: T, parameters: AnimationParams, position?: TimelinePosition): unknown;
-        label(label: string, position: TimelinePosition): unknown;
-    },
-) {
-    tl.add(first, { id: "Slide orange triangle", x: 360, duration: 0.6, ease: "linear" });
-    tl.label("spin", 0.6);
-    tl.add(first, { id: "Turn orange triangle", angle: 90, duration: 0.4 }, "spin");
-    tl.add(second, { id: "Turn green triangle", angle: -90, duration: 0.7 }, "spin+=0.1");
-}
-
 registerTestLabel(
-    "animejs-editor-conversion",
-    "Animejs: AnimatorKit preview and conversion",
+    "animejs-editor",
+    "Animejs: canvas.animate editable with the AnimatorKit editor",
     [
         async () => {
             await showTargets();
-            const preview = editorAnimation(canvas.find(a)!, nativeAnimate);
-            preview.play();
+            // The id in the same object as the properties and the options makes the call editable with AnimatorKit.
+            canvas.animate(a, { id: "Playground triangle lift", y: 180, duration: 1.2, ease: "linear" });
             narration.dialogue = {
-                text: "The orange triangle previews the native Anime.js animation. Continue to replay the same source through canvas.animate.",
-            };
-        },
-        async () => {
-            await showTargets();
-            const { keyframes, options } = editorAnimation(canvas.find(a)!, (_, parameters) =>
-                fromAnimeAnimation(parameters),
-            );
-            canvas.animate(a, { ...keyframes, ...options, autoplay: true });
-            narration.dialogue = {
-                text: `The orange triangle moves to y=${keyframes.y} in ${options.duration} s through canvas.animate. Continue to preview the native timeline.`,
-            };
-        },
-        async () => {
-            await showTargets();
-            const tl = createTimeline({ id: "Playground triangle sequence", autoplay: false });
-            editorSequence(canvas.find(a)!, canvas.find(b)!, tl);
-            tl.play();
-            narration.dialogue = {
-                text: "The native timeline moves the orange triangle and turns both triangles. Continue to replay the same source through animejs.sequence.",
-            };
-        },
-        async () => {
-            await showTargets();
-            const nativeSteps: AnimeSequenceStep[] = [];
-            editorSequence(a, b, {
-                add: (target, parameters, position) => nativeSteps.push({ target, parameters, position }),
-                label: (label, position) => nativeSteps.push({ label, position }),
-            });
-            const { steps, options } = fromAnimeSequence(nativeSteps);
-            animejs.sequence(steps, options);
-            const last = steps[steps.length - 1];
-            narration.dialogue = {
-                text: `The orange triangle moves right, then both triangles turn. The green triangle starts at ${last.position} and turns for ${"options" in last ? last.options?.duration : undefined} s.`,
+                text: "The orange triangle moves to y=180 in 1.2 s. With the AnimatorKit editor loaded, the animation is listed as 'Playground triangle lift' and its Save edits this call.",
             };
         },
     ],

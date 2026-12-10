@@ -68,25 +68,7 @@ in development only (see the [editor workflow](https://animejs.com/documentation
 
 The sequence form of `canvas.animate` and `animejs.sequence` are plain data, not calls: the editor can
 show and preview them (pass an `id` in the keyframes of each segment and in the sequence options), but
-it cannot save them. To tune a timeline, write it with native `createTimeline`/`tl.add` and an `id` on
-the timeline and on each child, then convert the edited data with `fromAnimeSequence`:
-
-```ts
-import { animejs, fromAnimeSequence } from "@drincs/pixi-vn/animejs";
-
-const sequence = fromAnimeSequence([
-  { target: "hero", parameters: { x: 200, duration: 0.8 }, position: 0 },
-  { label: "reveal", position: 0.85 },
-  { target: "companion", parameters: { alpha: [0, 1], duration: 0.3 }, position: "reveal+=0.1" },
-]);
-animejs.sequence(sequence.steps, sequence.options);
-```
-
-`fromAnimeSequence` takes Pixi'VN aliases as targets, drops the authoring `id`s, splits each child's
-properties from its playback settings, and rejects values that cannot be saved (functions, class
-instances). Resolve timeline defaults into the child parameters before conversion. Native callbacks,
-function-based values such as stagger, and live objects like scroll observers require an explicit
-adaptation to the tracked API.
+it cannot save them.
 
 For official agent guidance, read `node_modules/@animatorkit/editor/docs/agents.md` in an editor
 project. See the [editor agent rules](https://animejs.com/documentation/editor/coding-agents/agents-md)
