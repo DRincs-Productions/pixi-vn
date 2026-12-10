@@ -1,5 +1,6 @@
 import type {
     AnimationOptions,
+    AnimationParameters,
     Keyframes,
     Segment,
     SegmentWithOptions,
@@ -218,30 +219,29 @@ export default interface CanvasManagerInterface {
      */
     resume(): void;
     /**
-     * Animate a Pixi’VN component or components with [Anime.js](https://animejs.com/documentation/animation).
+     * Animate a Pixi’VN component or components with [Anime.js](https://animejs.com/documentation/animation), in the
+     * style of Anime.js: the properties to animate and the options in the same object.
      * The Anime.js engine is driven by a PixiJS ticker by default (see the `animationDriver` option of `Game.init`).
      *
      * Pixi’VN will keep track of the animation state of this function.
      * So Pixi’VN will save the animation state in saves.
      * @param components The PixiJS component(s) to animate. This can be a single component, an array of components, or a string representing the component's alias.
-     * @param keyframes This is an object containing the properties to animate and the values to reach: a value, or an
-     * array of keyframes (`[from, to]`, `[0, 100, 0]`). Besides the properties of the component, `pivotX`, `pivotY`,
-     * `scaleX` and `scaleY` can be used.
-     * @param options The animation options: Anime.js timing options (**times in seconds**: `duration`, `delay`,
-     * `loop`, `alternate`, `ease`, `spring`, ...) and the Pixi’VN ticker options (`completeOnContinue`,
-     * `aliasToRemoveAfter`, ...).
+     * @param parameters The properties to animate and the options. A property takes the value to reach, or an array
+     * of keyframes (`[from, to]`, `[0, 100, 0]`); besides the properties of the component, `pivotX`, `pivotY`,
+     * `scaleX` and `scaleY` can be used. The options are the Anime.js timing options (**times in seconds**:
+     * `duration`, `delay`, `loop`, `alternate`, `ease`, `spring`, ...) and the Pixi’VN ticker options
+     * (`completeOnContinue`, `aliasToRemoveAfter`, ...): every key of `AnimationOptions` is an option.
      * @param priority The priority of the PixiJS ticker. This parameter sets the ticker's priority. @default UPDATE_PRIORITY.NORMAL
      * @returns The function returns the ID of the ticker created to animate the component(s).
      * @template T The type of Pixi’VN component(s) being animated.
      * @example
      * ```ts
-     * canvas.animate("alien", { x: 300, alpha: [0, 1] }, { duration: 1, ease: "outQuad" });
+     * canvas.animate("alien", { x: 300, alpha: [0, 1], duration: 1, ease: "outQuad" });
      * ```
      */
     animate<T extends CanvasBaseInterface<any>>(
         components: T | string | (string | T)[],
-        keyframes: Keyframes<T>,
-        options?: AnimationOptions,
+        parameters: AnimationParameters<T>,
         priority?: UPDATE_PRIORITY,
     ): string | undefined;
     /**
@@ -270,6 +270,32 @@ export default interface CanvasManagerInterface {
         components: T | string,
         sequence: (Segment<T> | SegmentWithOptions<T>)[],
         options?: SequenceOptions,
+        priority?: UPDATE_PRIORITY,
+    ): string | undefined;
+    /**
+     * Animate a Pixi’VN component or components with [Anime.js](https://animejs.com/documentation/animation).
+     * The Anime.js engine is driven by a PixiJS ticker by default (see the `animationDriver` option of `Game.init`).
+     *
+     * Pixi’VN will keep track of the animation state of this function.
+     * So Pixi’VN will save the animation state in saves.
+     * @param components The PixiJS component(s) to animate. This can be a single component, an array of components, or a string representing the component's alias.
+     * @param keyframes This is an object containing the properties to animate and the values to reach: a value, or an
+     * array of keyframes (`[from, to]`, `[0, 100, 0]`). Besides the properties of the component, `pivotX`, `pivotY`,
+     * `scaleX` and `scaleY` can be used.
+     * @param options The animation options: Anime.js timing options (**times in seconds**: `duration`, `delay`,
+     * `loop`, `alternate`, `ease`, `spring`, ...) and the Pixi’VN ticker options (`completeOnContinue`,
+     * `aliasToRemoveAfter`, ...).
+     * @param priority The priority of the PixiJS ticker. This parameter sets the ticker's priority. @default UPDATE_PRIORITY.NORMAL
+     * @returns The function returns the ID of the ticker created to animate the component(s).
+     * @template T The type of Pixi’VN component(s) being animated.
+     * @deprecated Put the options in the same object as the properties:
+     * `canvas.animate("alien", { x: 300, alpha: [0, 1], duration: 1, ease: "outQuad" })`. This form does not
+     * support `id`: it is ignored.
+     */
+    animate<T extends CanvasBaseInterface<any>>(
+        components: T | string | (string | T)[],
+        keyframes: Keyframes<T>,
+        options: Omit<AnimationOptions, "id"> | undefined,
         priority?: UPDATE_PRIORITY,
     ): string | undefined;
     /* Layers Methods */

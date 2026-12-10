@@ -4,6 +4,7 @@ export {
 } from "@drincs/pixi-vn/animejs";
 export type {
     AnimationOptions,
+    AnimationParameters,
     AnimeSequenceStep,
     DriverConfig,
     DriverMode,

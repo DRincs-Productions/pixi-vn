@@ -327,15 +327,19 @@ export namespace transitions {
             }
             canvas.animate(
                 alias,
-                { alpha: [0, 1] },
-                { duration: fadeDuration, delay, completeOnContinue: false },
+                {
+                    alpha: [0, 1],
+                    duration: fadeDuration,
+                    delay,
+                    completeOnContinue: false,
+                },
                 priority,
             );
         } else {
             canvas.animate(
                 alias,
-                { alpha: [1, 0] },
                 {
+                    alpha: [1, 0],
                     duration: fadeDuration,
                     delay: (delay ?? 0) + Math.max(mainDuration - fadeDuration, 0),
                     completeOnContinue: false,
@@ -456,8 +460,6 @@ export namespace transitions {
             alias,
             {
                 alpha: 1,
-            },
-            {
                 ...options,
                 tickerIdToResume,
                 completeOnContinue,
@@ -495,8 +497,6 @@ export namespace transitions {
             alias,
             {
                 alpha: 0,
-            },
-            {
                 ...options,
                 aliasToRemoveAfter,
                 completeOnContinue,
@@ -560,8 +560,6 @@ export namespace transitions {
             alias,
             {
                 alpha: 1,
-            },
-            {
                 ...options,
                 aliasToRemoveAfter,
                 completeOnContinue,
@@ -728,8 +726,8 @@ export namespace transitions {
         // create the ticker and play it
         const idShow = canvas.animate(
             alias,
-            mapDestination(destination) as any,
             {
+                ...mapDestination(destination) as any,
                 ...options,
                 tickerIdToResume,
                 aliasToRemoveAfter,
@@ -802,8 +800,8 @@ export namespace transitions {
         tickers.pause({ canvasAlias: alias });
         const id = canvas.animate(
             alias,
-            destination,
             {
+                ...destination,
                 ...options,
                 aliasToRemoveAfter,
                 completeOnContinue,
@@ -963,8 +961,6 @@ export namespace transitions {
                 scaleX: scale.x,
                 scaleY: scale.y,
                 ...(mapDestination(destination) as any),
-            },
-            {
                 ...options,
                 tickerIdToResume,
                 aliasToRemoveAfter,
@@ -1045,8 +1041,6 @@ export namespace transitions {
                 pivotY: pivot.y,
                 scaleX: 0,
                 scaleY: 0,
-            },
-            {
                 ...options,
                 aliasToRemoveAfter,
                 completeOnContinue,
@@ -1173,8 +1167,8 @@ export namespace transitions {
         // create the ticker and play it
         const idShow = canvas.animate(
             alias,
-            mapDestination(destination) as any,
             {
+                ...mapDestination(destination) as any,
                 ...options,
                 tickerIdToResume,
                 aliasToRemoveAfter,
@@ -2186,14 +2180,18 @@ export namespace transitions {
         const visibilityTiming = { duration, delay: options.rest.delay, ease: "linear" as const };
         const oldVisibilityId = canvas.animate(
             oldComponentAlias,
-            timedKeyframes({ alpha: [oldAlpha, oldAlpha, 0, 0] }, visibilityTimes, duration),
-            visibilityTiming,
+            {
+                ...timedKeyframes({ alpha: [oldAlpha, oldAlpha, 0, 0] }, visibilityTimes, duration),
+                ...visibilityTiming,
+            },
             options.priority,
         );
         const newVisibilityId = canvas.animate(
             alias,
-            timedKeyframes({ alpha: [0, 0, newAlpha, newAlpha] }, visibilityTimes, duration),
-            visibilityTiming,
+            {
+                ...timedKeyframes({ alpha: [0, 0, newAlpha, newAlpha] }, visibilityTimes, duration),
+                ...visibilityTiming,
+            },
             options.priority,
         );
         if (options.completeOnContinue) {
@@ -2324,8 +2322,11 @@ export namespace transitions {
         if (waitForOut) {
             visibilityId = canvas.animate(
                 alias,
-                { alpha: [0, targetAlpha] },
-                { duration: fadeComponent ? resolvedDuration / 4 : 0, delay: resolvedDelay },
+                {
+                    alpha: [0, targetAlpha],
+                    duration: fadeComponent ? resolvedDuration / 4 : 0,
+                    delay: resolvedDelay,
+                },
                 priority,
             );
             if (visibilityId && completeOnContinue) {
@@ -2890,8 +2891,8 @@ export namespace transitions {
         const ids = [
             canvas.animate(
                 alias,
-                timedKeyframes({ scaleX, scaleY }, times, timing.duration),
                 {
+                    ...timedKeyframes({ scaleX, scaleY }, times, timing.duration),
                     duration: timing.duration,
                     delay: timing.delay,
                     ease: timing.ease,

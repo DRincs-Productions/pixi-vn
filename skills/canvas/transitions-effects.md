@@ -161,12 +161,7 @@ export default async function showWithDissolve(
   const { completeOnContinue = true, ...options } = props;
   canvas.add(alias, component);
   component.alpha = 0;
-  const id = canvas.animate(
-    alias,
-    { alpha: 1 },
-    { ...options, completeOnContinue },
-    priority,
-  );
+  const id = canvas.animate(alias, { alpha: 1, ...options, completeOnContinue }, priority);
   if (component.haveEmptyTexture) await component.load();
   if (id) return [id];
 }
@@ -303,7 +298,7 @@ await effects.punchEffect("liam", {
 await effects.punchEffect("liam", { mode: "rotation", strength: 20 });
 
 // low-level: animate arbitrary numeric properties with keyframe arrays (times in seconds)
-canvas.animate("liam", { alpha: [0, 1], y: [50, 0] }, { duration: 0.8 });
+canvas.animate("liam", { alpha: [0, 1], y: [50, 0], duration: 0.8 });
 ```
 
 There's no separate "tremble"/"vibration" primitive — that's just `shakeEffect` configured with a

@@ -55,6 +55,50 @@ export type Keyframes<T = CanvasBaseInterface<any>> = {
 } & Record<string, unknown>;
 
 /**
+ * The parameters of `canvas.animate`/`animejs.animate`, in the style of Anime.js: the properties to animate
+ * and the options (timing in seconds, ease, Pixi'VN ticker options) in the same object. The keys of
+ * {@link AnimationOptions} are options, every other key is a property to animate.
+ * @example
+ * { x: 600, alpha: [0, 1], duration: 1.2, ease: "inOutQuad", completeOnContinue: true }
+ */
+export type AnimationParameters<T = CanvasBaseInterface<any>> = Keyframes<T> & AnimationOptions;
+
+/** Every key of {@link AnimationOptions}: the type check makes sure a new option cannot be missed. */
+const optionKeys = {
+    id: true,
+    muted: true,
+    duration: true,
+    delay: true,
+    loopDelay: true,
+    reversed: true,
+    alternate: true,
+    loop: true,
+    autoplay: true,
+    frameRate: true,
+    playbackRate: true,
+    priority: true,
+    ease: true,
+    spring: true,
+    aliasToRemoveAfter: true,
+    tickerAliasToResume: true,
+    tickerIdToResume: true,
+    completeOnContinue: true,
+} satisfies Record<keyof AnimationOptions, true>;
+
+/** Splits {@link AnimationParameters} into the properties to animate and the options. */
+export function splitAnimationParameters<T>(parameters: AnimationParameters<T>): {
+    keyframes: Keyframes<T>;
+    options: AnimationOptions;
+} {
+    const keyframes: Record<string, unknown> = {};
+    const options: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(parameters)) {
+        (Object.hasOwn(optionKeys, key) ? options : keyframes)[key] = value;
+    }
+    return { keyframes: keyframes as Keyframes<T>, options: options as AnimationOptions };
+}
+
+/**
  * A step of a sequence: the animation of one or more canvas elements, placed on the timeline.
  */
 export interface SequenceAnimation {

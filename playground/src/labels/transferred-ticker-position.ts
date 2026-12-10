@@ -23,8 +23,12 @@ registerTestLabel(
             // example - already running on the component when a transition swaps it out.
             canvas.animate(
                 alien,
-                { xAlign: [0, 1, 1, 0, 0], yAlign: [0, 0, 1, 1, 0] },
-                { loop: true, duration: 10 },
+                {
+                    xAlign: [0, 1, 1, 0, 0],
+                    yAlign: [0, 0, 1, 1, 0],
+                    loop: true,
+                    duration: 10,
+                },
             );
             await new Promise((resolve) => setTimeout(resolve, 1200));
             narration.dialogue = {

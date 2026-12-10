@@ -20,6 +20,7 @@ import { CANVAS_APP_GAME_LAYER_ALIAS } from "@constants";
 import { GameUnifier, PixiError } from "@drincs/pixi-vn/core";
 import type {
     AnimationOptions,
+    AnimationParameters,
     Keyframes,
     Segment,
     SegmentWithOptions,
@@ -365,8 +366,7 @@ export default class CanvasManager implements CanvasManagerInterface {
     }
     animate<T extends CanvasBaseInterface<any>>(
         components: T | string | (string | T)[],
-        keyframes: Keyframes<T>,
-        options?: AnimationOptions,
+        parameters: AnimationParameters<T>,
         priority?: UPDATE_PRIORITY,
     ): string | undefined;
     animate<T extends CanvasBaseInterface<any>>(
@@ -375,13 +375,20 @@ export default class CanvasManager implements CanvasManagerInterface {
         options?: SequenceOptions,
         priority?: UPDATE_PRIORITY,
     ): string | undefined;
+    /** @deprecated Put the options in the same object as the properties: `canvas.animate(components, { ...keyframes, ...options }, priority)`. */
     animate<T extends CanvasBaseInterface<any>>(
         components: T | string | (string | T)[],
-        keyframes: Keyframes<T> | (Segment<T> | SegmentWithOptions<T>)[],
-        options?: AnimationOptions | SequenceOptions,
+        keyframes: Keyframes<T>,
+        options: Omit<AnimationOptions, "id"> | undefined,
+        priority?: UPDATE_PRIORITY,
+    ): string | undefined;
+    animate<T extends CanvasBaseInterface<any>>(
+        components: T | string | (string | T)[],
+        parameters: AnimationParameters<T> | (Segment<T> | SegmentWithOptions<T>)[],
+        optionsOrPriority?: AnimationOptions | SequenceOptions | UPDATE_PRIORITY,
         priority?: UPDATE_PRIORITY,
     ): string | undefined {
-        return GameUnifier.animate(components, keyframes, options, priority);
+        return GameUnifier.animate(components, parameters, optionsOrPriority, priority);
     }
 
     /* Layers Methods */

@@ -2,11 +2,20 @@
 
 ## Property animation and sequences
 
-`canvas.animate(componentOrAlias, keyframes, options, priority)` is the primitive all transition
-helpers are built on ([Anime.js `animate`](https://animejs.com/documentation/animation) semantics
-since v1.10.0: a keyframe is a target value or an array of values, `options` supports `duration`
-and `delay` in seconds, `ease`, `loop`, `alternate`, `spring`, etc.). Besides the component's
-own properties, `pivotX`/`pivotY`/`scaleX`/`scaleY` can be animated. Pixi'VN tracks animation state
+`canvas.animate(componentOrAlias, parameters, priority)` is the primitive all transition
+helpers are built on. Like [Anime.js `animate`](https://animejs.com/documentation/animation),
+the properties to animate and the options go in the **same object**:
+
+```ts
+canvas.animate("alien", { x: 300, alpha: [0, 1], duration: 1, ease: "outQuad", completeOnContinue: true });
+```
+
+Every key of `AnimationOptions` is an option: `duration`, `delay`, `loopDelay` (seconds), `ease`, `spring`,
+`loop`, `alternate`, `reversed`, `playbackRate`, `id`, ..., and the Pixi'VN ticker options
+(`completeOnContinue`, `aliasToRemoveAfter`, `tickerIdToResume`, `tickerAliasToResume`). Every other key is
+a property to animate: a target value or an array of values. Besides the component's own properties,
+`pivotX`/`pivotY`/`scaleX`/`scaleY` can be animated. The old `canvas.animate(alias, keyframes, options, priority)`
+form still works but is deprecated (v1.11.0). Pixi'VN tracks animation state
 so it can be saved/restored — this is why you should prefer `canvas.animate` (or the transition
 helpers) over driving PixiJS directly with your own `requestAnimationFrame` loop. Keyframes and
 options must be plain data (no functions), since they are saved. A keyframe can also be a list of
@@ -43,58 +52,41 @@ for complete examples and lifecycle handling.
 
 ## Authoring with AnimatorKit Editor
 
-Run `npx @animatorkit/editor` in the project used to preview the animations. Use Anime.js 5 with
-ES modules and a local development server. Load the editor before creating native animations and
-give the editable calls unique literal `id` values. Save in the editor to update the native
-Anime.js source. Follow the [installation guide](https://animejs.com/documentation/editor/getting-started/installation)
-and [editor workflow](https://animejs.com/documentation/editor/getting-started/workflow).
-
-Run your conversion step on the saved parameters. The editor saves to source and its documented
-configuration does not expose a Save callback. A development script can read a saved authoring
-module or run from a file watcher after the save. Pixi'VN's conversion functions take plain data
-and return arguments for the tracked APIs. They do not read files or emit code.
+The [AnimatorKit editor](https://animejs.com/documentation/editor/getting-started/installation) edits
+`canvas.animate` calls directly. Run `npx @animatorkit/editor` in the project (with Vite, add its plugin:
+`import editor from "@animatorkit/editor/vite"`), then give each call to tune a unique, literal `id`
+**in the same object** as the properties and the options:
 
 ```ts
-import { canvas, fromAnimeAnimation, fromAnimeSequence } from "@drincs/pixi-vn";
-import { animejs } from "@drincs/pixi-vn/animejs";
+canvas.animate("hero", { id: "Hero entrance", x: [0, 200], duration: 0.8, delay: 0.15, ease: "outQuad" });
+```
 
-const { keyframes, options } = fromAnimeAnimation({
-  id: "Hero entrance",
-  x: [0, 200],
-  duration: 0.8,
-  delay: 0.15,
-  ease: "outQuad",
-});
-canvas.animate("hero", keyframes, options); // keyframes: { x: [0, 200] }, options: { duration: 0.8, delay: 0.15, ease: "outQuad" }
+The editor lists the animation, shows its times in seconds (the same engine unit as Pixi'VN), and its
+Save writes the edited values back into that object. The deprecated
+`canvas.animate(alias, keyframes, options)` form ignores `id`, so it is not editable. Keep the editor
+in development only (see the [editor workflow](https://animejs.com/documentation/editor/getting-started/workflow)).
+
+The sequence form of `canvas.animate` and `animejs.sequence` are plain data, not calls: the editor can
+show and preview them (pass an `id` in the keyframes of each segment and in the sequence options), but
+it cannot save them. To tune a timeline, write it with native `createTimeline`/`tl.add` and an `id` on
+the timeline and on each child, then convert the edited data with `fromAnimeSequence`:
+
+```ts
+import { animejs, fromAnimeSequence } from "@drincs/pixi-vn/animejs";
 
 const sequence = fromAnimeSequence([
-  {
-    target: "hero",
-    parameters: { x: 200, duration: 0.8 },
-    position: 0,
-  },
+  { target: "hero", parameters: { x: 200, duration: 0.8 }, position: 0 },
   { label: "reveal", position: 0.85 },
-  {
-    target: "companion",
-    parameters: { alpha: [0, 1], duration: 0.3 },
-    position: "reveal+=0.1",
-  },
+  { target: "companion", parameters: { alpha: [0, 1], duration: 0.3 }, position: "reveal+=0.1" },
 ]);
 animejs.sequence(sequence.steps, sequence.options);
 ```
 
-Provide Pixi'VN aliases for timeline targets. The converters drop the authoring `id`, split the
-animated properties from the playback settings, and reject values that cannot be saved (functions,
-class instances). Times stay as written: the editor and Pixi'VN share the same engine, which works
-in seconds. For a timeline whose steps all animate
-the same target set and have no labels, each converted animation step also maps to a
-`canvas.animate` segment as `[step.keyframes, { ...step.options, position: step.position }]`.
-Pass the converted timeline options as the third argument.
-
-Timeline input represents animation
-and label steps with timer playback options. Resolve timeline defaults into the child parameters
-before conversion. Native callbacks, function-based values such as stagger, and live objects
-like scroll observers require an explicit adaptation to the tracked API.
+`fromAnimeSequence` takes Pixi'VN aliases as targets, drops the authoring `id`s, splits each child's
+properties from its playback settings, and rejects values that cannot be saved (functions, class
+instances). Resolve timeline defaults into the child parameters before conversion. Native callbacks,
+function-based values such as stagger, and live objects like scroll observers require an explicit
+adaptation to the tracked API.
 
 For official agent guidance, read `node_modules/@animatorkit/editor/docs/agents.md` in an editor
 project. See the [editor agent rules](https://animejs.com/documentation/editor/coding-agents/agents-md)

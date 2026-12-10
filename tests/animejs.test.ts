@@ -280,6 +280,61 @@ describe("timeline (declarative)", () => {
     });
 });
 
+describe("canvas.animate in the style of Anime.js (properties and options in one object)", () => {
+    test("splits the options from the properties, and saves them as before", () => {
+        const { advance } = useManualDriver();
+        const id = canvas.animate("a", { x: 100, alpha: [1, 0], duration: 0.5, ease: "linear", completeOnContinue: false });
+        const args = tickers.find(id!)!.args;
+        expect(args.keyframes).toEqual({ x: 100, alpha: [1, 0] });
+        expect(args.options).toEqual({ duration: 0.5, ease: "linear", completeOnContinue: false });
+        advance(250);
+        expect(elements.a.x).toBeCloseTo(50, 0);
+        advance(400);
+        expect(elements.a.x).toBe(100);
+        expect(elements.a.alpha).toBe(0);
+    });
+
+    test("takes the priority as third argument", () => {
+        useManualDriver();
+        const id = canvas.animate("a", { x: 10, duration: 1 }, PIXI.UPDATE_PRIORITY.HIGH);
+        expect(tickers.find(id!)!.priority).toBe(PIXI.UPDATE_PRIORITY.HIGH);
+    });
+
+    test("gives the id to Anime.js, so tools such as the Anime.js editor can find the animation", () => {
+        useManualDriver();
+        const id = canvas.animate("a", { id: "Hero lift", x: 10, duration: 1 });
+        const ticker = tickers.find(id!) as AnimejsTicker;
+        expect(ticker.args.options).toMatchObject({ id: "Hero lift" });
+        expect((ticker.animation as any).id).toBe("Hero lift");
+    });
+
+    test("the deprecated keyframes/options form ignores the id", () => {
+        useManualDriver();
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const id = canvas.animate("a", { id: "In keyframes", x: 10 } as any, { id: "In options", duration: 1 } as any);
+        const ticker = tickers.find(id!) as AnimejsTicker;
+        expect(ticker.args.keyframes).toEqual({ x: 10 });
+        expect(ticker.args.options).toEqual({ duration: 1 });
+        expect((ticker.animation as any).id).not.toBe("In keyframes");
+        expect((ticker.animation as any).id).not.toBe("In options");
+        expect(warn.mock.calls.some(([message]) => String(message).includes("`id` is ignored"))).toBe(true);
+    });
+
+    test("the keyframes/options form still works, and warns once that it is deprecated", () => {
+        const { advance } = useManualDriver();
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        canvas.animate("a", { x: 100 }, { duration: 0.5, ease: "linear" });
+        canvas.animate("b", { x: 100 }, { duration: 0.5, ease: "linear" });
+        advance(600);
+        expect(elements.a.x).toBe(100);
+        expect(elements.b.x).toBe(100);
+        const deprecations = warn.mock.calls.filter(([message]) => String(message).includes("deprecated"));
+        expect(deprecations.length).toBeLessThanOrEqual(1);
+        canvas.animate("a", { x: 0, duration: 0.5 });
+        expect(warn.mock.calls.filter(([message]) => String(message).includes("deprecated"))).toEqual(deprecations);
+    });
+});
+
 describe("animejs.animate (tracked)", () => {
     test("animates canvas elements by alias, including scaleX and pivotX", () => {
         const { advance } = useManualDriver();

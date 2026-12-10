@@ -158,10 +158,10 @@ export namespace effects {
         let id: string | undefined;
         if (shakeType === "horizontal") {
             array.push(position.x);
-            id = canvas.animate(alias, { x: array }, rest, priority);
+            id = canvas.animate(alias, { x: array, ...rest }, priority);
         } else {
             array.push(position.y);
-            id = canvas.animate(alias, { y: array }, rest, priority);
+            id = canvas.animate(alias, { y: array, ...rest }, priority);
         }
         if (id) {
             return [id];
@@ -196,7 +196,7 @@ export namespace effects {
             array.push(restValue + sign * peak, restValue);
             peak *= decay;
         }
-        const id = canvas.animate(alias, { [axis]: array }, rest, priority);
+        const id = canvas.animate(alias, { [axis]: array, ...rest }, priority);
         if (id) {
             return [id];
         }
@@ -231,7 +231,7 @@ export namespace effects {
             arrayY.push(restScaleY * (1 + bump), restScaleY);
             bump *= decay;
         }
-        const id = canvas.animate(alias, { scaleX: arrayX, scaleY: arrayY }, rest, priority);
+        const id = canvas.animate(alias, { scaleX: arrayX, scaleY: arrayY, ...rest }, priority);
         if (id) {
             return [id];
         }
@@ -271,7 +271,7 @@ export namespace effects {
             array.push(restValue + sign * peak, restValue);
             peak *= decay;
         }
-        const id = canvas.animate(alias, { [axis]: array }, rest, priority);
+        const id = canvas.animate(alias, { [axis]: array, ...rest }, priority);
         if (id) {
             return [id];
         }
@@ -301,7 +301,7 @@ export namespace effects {
         const array = buildDecayingOscillation(peakRad, decay, repetitions).map(
             (v) => restRotation + v,
         );
-        const id = canvas.animate(alias, { rotation: array }, rest, priority);
+        const id = canvas.animate(alias, { rotation: array, ...rest }, priority);
         if (id) {
             return [id];
         }
@@ -337,7 +337,7 @@ export namespace effects {
         const array = buildDecayingOscillation(distance, decay, repetitions).map(
             (v) => restValue + v,
         );
-        const id = canvas.animate(alias, { [prop]: array }, rest, priority);
+        const id = canvas.animate(alias, { [prop]: array, ...rest }, priority);
         if (id) {
             return [id];
         }
@@ -383,8 +383,12 @@ export namespace effects {
         );
         const id = canvas.animate(
             alias,
-            { [prop]: positionArray, rotation: rotationArray },
-            { ease, ...rest },
+            {
+                [prop]: positionArray,
+                rotation: rotationArray,
+                ease,
+                ...rest,
+            },
             priority,
         );
         if (id) {
@@ -425,8 +429,11 @@ export namespace effects {
             ];
             id = canvas.animate(
                 alias,
-                { scaleX: buildArray(component.scale.x), scaleY: buildArray(component.scale.y) },
-                rest,
+                {
+                    scaleX: buildArray(component.scale.x),
+                    scaleY: buildArray(component.scale.y),
+                    ...rest,
+                },
                 priority,
             );
         } else {
@@ -438,7 +445,7 @@ export namespace effects {
                       : component.position.y;
             const peak = mode === "rotation" ? (strength * Math.PI) / 180 : strength;
             const array = [rest0, rest0 + peak, rest0 - peak * overshoot, rest0];
-            id = canvas.animate(alias, { [mode]: array }, rest, priority);
+            id = canvas.animate(alias, { [mode]: array, ...rest }, priority);
         }
         if (id) {
             return [id];

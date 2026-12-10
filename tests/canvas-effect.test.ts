@@ -4,6 +4,7 @@ import { canvas, effects } from "../src/canvas";
 import type { TimedKeyframe } from "../src/canvas/functions/keyframe-utility";
 import { filters } from "../src/filters";
 import { splitTimedKeyframes } from "./helpers/timed-keyframes";
+import { animateCall } from "./helpers/animate-call";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -156,11 +157,7 @@ describe("swayEffect", () => {
         const ids = await effects.swayEffect("alias", { distance: 10, angle: 5, repetitions: 2 });
 
         expect(ids).toEqual(["ticker-id"]);
-        const [, keyframes, options] = animateSpy.mock.calls[0] as [
-            string,
-            { x: number[]; rotation: number[] },
-            any,
-        ];
+        const { keyframes, options } = animateCall(animateSpy.mock.calls[0]);
         // decay defaults to 0 -> treated as "no decay" (constant amplitude across repetitions),
         // but the oscillation still alternates sign each repetition (a sine-like sway, not a
         // one-directional push).

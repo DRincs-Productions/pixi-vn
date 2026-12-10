@@ -83,7 +83,7 @@ registerTestLabel(
             const { keyframes, options } = editorAnimation(canvas.find(a)!, (_, parameters) =>
                 fromAnimeAnimation(parameters),
             );
-            canvas.animate(a, keyframes, { ...options, autoplay: true });
+            canvas.animate(a, { ...keyframes, ...options, autoplay: true });
             narration.dialogue = {
                 text: `The orange triangle moves to y=${keyframes.y} in ${options.duration} s through canvas.animate. Continue to preview the native timeline.`,
             };
@@ -128,15 +128,20 @@ registerTestLabel(
         () => {
             animejs.animate(
                 [a, b],
-                { y: canvas.height * 0.25, angle: 360, scaleX: 0.6 },
-                { duration: 1.5, ease: "outQuad" },
+                {
+                    y: canvas.height * 0.25,
+                    angle: 360,
+                    scaleX: 0.6,
+                    duration: 1.5,
+                    ease: "outQuad",
+                },
             );
             narration.dialogue = {
                 text: "Both triangles should move up, rotate once and shrink horizontally (scaleX is mapped to scale.x). Continue to run a spring on the first one.",
             };
         },
         () => {
-            animejs.animate(a, { x: canvas.width * 0.5 }, { spring: { bounce: 0.6 } });
+            animejs.animate(a, { x: canvas.width * 0.5, spring: { bounce: 0.6 } });
             narration.dialogue = {
                 text: "The first triangle should move to the center and overshoot a little before settling (spring ease; the duration is the one of the spring). Continue to loop the second one.",
             };
@@ -144,8 +149,13 @@ registerTestLabel(
         () => {
             animejs.animate(
                 b,
-                { alpha: [1, 0.2] },
-                { duration: 0.6, ease: "inOutSine", loop: true, alternate: true },
+                {
+                    alpha: [1, 0.2],
+                    duration: 0.6,
+                    ease: "inOutSine",
+                    loop: true,
+                    alternate: true,
+                },
             );
             narration.dialogue = {
                 text: "The second triangle should fade in and out forever (loop: true + alternate). Close this label to go back to the menu.",
@@ -205,7 +215,7 @@ registerTestLabel(
             };
         },
         () => {
-            canvas.animate([a, b], { y: canvas.height * 0.3, alpha: 0.4 }, { duration: 1, ease: "outQuad" });
+            canvas.animate([a, b], { y: canvas.height * 0.3, alpha: 0.4, duration: 1, ease: "outQuad" });
             narration.dialogue = {
                 text: "Both triangles should rise and fade to 0.4 together. Continue to run the sequence form on the first triangle.",
             };
@@ -342,8 +352,11 @@ registerTestLabel(
             setAnimejsDriver({ mode: "pixi" });
             animejs.animate(
                 a,
-                { x: [canvas.width * 0.2, canvas.width * 0.8] },
-                { duration: 1.5, ease: "inOutQuad" },
+                {
+                    x: [canvas.width * 0.2, canvas.width * 0.8],
+                    duration: 1.5,
+                    ease: "inOutQuad",
+                },
             );
             narration.dialogue = {
                 text: "Mode 'pixi': one PixiJS ticker drives the engine. The first triangle moves left to right. Continue for the 'animejs' mode.",
@@ -353,8 +366,11 @@ registerTestLabel(
             setAnimejsDriver({ mode: "animejs" });
             animejs.animate(
                 a,
-                { x: [canvas.width * 0.8, canvas.width * 0.2] },
-                { duration: 1.5, ease: "inOutQuad" },
+                {
+                    x: [canvas.width * 0.8, canvas.width * 0.2],
+                    duration: 1.5,
+                    ease: "inOutQuad",
+                },
             );
             narration.dialogue = {
                 text: "Mode 'animejs': Anime.js's own loop drives the engine (it stops by itself when idle). The first triangle moves right to left. Continue for the 'pixi-auto' mode.",
@@ -364,8 +380,11 @@ registerTestLabel(
             setAnimejsDriver({ mode: "pixi-auto" });
             animejs.animate(
                 a,
-                { x: [canvas.width * 0.2, canvas.width * 0.8] },
-                { duration: 1.5, ease: "inOutQuad" },
+                {
+                    x: [canvas.width * 0.2, canvas.width * 0.8],
+                    duration: 1.5,
+                    ease: "inOutQuad",
+                },
             );
             const driver = getAnimejsDriver();
             narration.dialogue = {

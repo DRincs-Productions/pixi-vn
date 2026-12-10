@@ -15,6 +15,7 @@ import { canvas, ImageSprite, transitions } from "../src/canvas";
 import { filters } from "../src/filters";
 import { splitTimedKeyframes } from "./helpers/timed-keyframes";
 import type { FilterTransitionConfig } from "@canvas/functions/canvas-filter-transition-utility";
+import { animateCall } from "./helpers/animate-call";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -301,11 +302,7 @@ describe("fadeComponent: softens the pop-in/pop-out for blur/flash (default true
         transitions.blurOut("alias", { strength: 20, duration: 1, completeOnContinue: false });
 
         expect(animateSpy).toHaveBeenCalledTimes(1);
-        const [aliasArg, keyframes, options] = animateSpy.mock.calls[0] as [
-            string,
-            { alpha: number[] },
-            any,
-        ];
+        const { target: aliasArg, keyframes, options } = animateCall(animateSpy.mock.calls[0]);
         expect(aliasArg).toBe("alias");
         expect(keyframes).toEqual({ alpha: [1, 0] });
         expect(options.duration).toBeCloseTo(0.25);
@@ -339,7 +336,7 @@ describe("fadeComponent: softens the pop-in/pop-out for blur/flash (default true
         });
 
         expect(animateSpy).toHaveBeenCalledTimes(1);
-        const [, keyframes] = animateSpy.mock.calls[0] as [string, { alpha: number[] }, any];
+        const { keyframes } = animateCall(animateSpy.mock.calls[0]);
         expect(keyframes).toEqual({ alpha: [1, 0] });
     });
 
@@ -444,8 +441,7 @@ test("showWithDissolve loads a fresh unloaded ImageSprite before fading it in", 
     expect(await result).toEqual(["show-ticker"]);
     expect(animate).toHaveBeenCalledWith(
         "alias",
-        { alpha: 1 },
-        expect.objectContaining({ duration: 1, completeOnContinue: true }),
+        expect.objectContaining({ alpha: 1, duration: 1, completeOnContinue: true }),
         undefined,
     );
 });

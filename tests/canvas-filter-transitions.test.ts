@@ -1,3 +1,4 @@
+import { animateCall } from "./helpers/animate-call";
 import { default as PIXI } from "@drincs/pixi-vn/pixi.js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
@@ -200,7 +201,7 @@ describe.each(outTransitions)("%s", (_name, run) => {
         const { animate, animateFilter } = spyOnTransition(target);
         expect(run()).toBeDefined();
         const removals = [
-            ...animate.mock.calls.map((c) => (c[2] as any)?.aliasToRemoveAfter),
+            ...animate.mock.calls.map((c) => animateCall(c).options.aliasToRemoveAfter),
             ...filterCalls(animateFilter).map((c) => c[3].aliasToRemoveAfter),
         ].filter((r): r is string[] => Array.isArray(r) && r.includes("alias"));
         expect(removals).toHaveLength(1);
@@ -322,7 +323,7 @@ describe("tvIn/tvOut", () => {
 
         transitions.tvOut("alias", { lineThickness: 0.1, brightness: 2 });
 
-        const [, keyframes, options] = animate.mock.calls[0] as [string, any, any];
+        const { keyframes, options } = animateCall(animate.mock.calls[0]);
         const scaleX = splitTimedKeyframes(keyframes.scaleX);
         expect(scaleX.values).toEqual([2, 2, 0]);
         expectCloseArray(splitTimedKeyframes(keyframes.scaleY).values, [3, 0.3, 0.3]);
@@ -340,7 +341,7 @@ describe("tvIn/tvOut", () => {
 
         await transitions.tvIn("alias", target, { lineThickness: 0.1, scanlines: false });
 
-        const [, keyframes] = animate.mock.calls[0] as [string, any, any];
+        const { keyframes } = animateCall(animate.mock.calls[0]);
         expect(splitTimedKeyframes(keyframes.scaleX).values).toEqual([0, 2, 2]);
         expectCloseArray(splitTimedKeyframes(keyframes.scaleY).values, [0.3, 0.3, 3]);
         expect(target.scale.x).toBe(0);
