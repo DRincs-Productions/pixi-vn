@@ -60,7 +60,7 @@ this skill is about the underlying rendering primitives.
   (built on [Anime.js](https://animejs.com) since v1.10.0, times in seconds) is the high-level way to animate numeric properties over time,
   and it is what all the built-in transition helpers use internally. Running tickers are managed
   through the separate **`tickers`** singleton (also from `@drincs/pixi-vn`, not a member of
-  `canvas`; the old `canvas.tickers` alias was removed in v1.10.0).
+  `canvas`).
 
 ## Showing and removing an image
 

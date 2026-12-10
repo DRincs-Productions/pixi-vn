@@ -9,6 +9,7 @@ import { ensureAnimejsDriver } from "./driver";
 import {
     type AnimationOptions,
     type AnimationParameters,
+    type CanvasTimelineStep,
     type Keyframes,
     type Segment,
     type SegmentWithOptions,
@@ -38,6 +39,16 @@ function warnDeprecatedOptions() {
         deprecationWarned = true;
         logger.warn(
             "canvas.animate(elements, keyframes, options) is deprecated: put the options in the same object as the properties, canvas.animate(elements, { x: 100, duration: 1 }).",
+        );
+    }
+}
+
+let sequenceDeprecationWarned = false;
+function warnDeprecatedSequence() {
+    if (!sequenceDeprecationWarned) {
+        sequenceDeprecationWarned = true;
+        logger.warn(
+            "canvas.animate(elements, [[keyframes, options], ...]) is deprecated: use canvas.timeline().add(elements, { x: 100, duration: 1 }, position).play().",
         );
     }
 }
@@ -98,6 +109,7 @@ namespace animejs {
      * Animates a canvas element with a sequence of segments, played one after the other on a timeline (unless a
      * segment sets its own `position`). It is a shorthand for {@link sequence} where every step animates the same
      * element(s).
+     * @deprecated Use `canvas.timeline(options).add(elements, { ...keyframes, ...timing }, position).play()`.
      * @param elements The canvas element(s), or their alias(es), to animate.
      * @param sequence The segments: `[keyframes]` or `[keyframes, { duration, ease, position, ... }]`.
      * @param options The options of the whole timeline (times are in seconds).
@@ -141,6 +153,7 @@ namespace animejs {
     ): string | undefined {
         const aliases = (Array.isArray(elements) ? elements : [elements]).map(aliasOf);
         if (Array.isArray(parameters)) {
+            warnDeprecatedSequence();
             const target = aliases.length === 1 ? aliases[0] : aliases;
             const steps = parameters.map(([segment, segmentOptions]): SequenceAnimation => {
                 const { position, ...timing } = segmentOptions ?? {};
@@ -200,6 +213,32 @@ namespace animejs {
             { priority, canvasElementAliases: aliases },
         );
         return addTicker(aliases, ticker, options?.completeOnContinue);
+    }
+
+    /**
+     * Plays the steps built by `canvas.timeline(...)`: like {@link sequence}, but every animation step has its
+     * properties and its timing in the same object.
+     * @param steps The steps of the timeline.
+     * @param options The options of the whole timeline (times are in seconds).
+     * @param priority The update priority of the ticker.
+     * @returns The id of the ticker, or `undefined` if the ticker was not added.
+     * @throws {PixiError} when `steps` or `options` contain functions or class instances.
+     */
+    export function playTimeline(
+        steps: CanvasTimelineStep[],
+        options?: SequenceOptions,
+        priority?: UPDATE_PRIORITY,
+    ): string | undefined {
+        return sequence(
+            steps.map((step): SequenceStep => {
+                if ("label" in step) return step;
+                const { target, parameters, position } = step;
+                const { keyframes, options } = splitAnimationParameters(parameters);
+                return { target, keyframes, options, position };
+            }),
+            options,
+            priority,
+        );
     }
 
     /**

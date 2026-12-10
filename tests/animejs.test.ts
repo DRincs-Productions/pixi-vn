@@ -283,7 +283,7 @@ describe("timeline (declarative)", () => {
 describe("canvas.animate in the style of Anime.js (properties and options in one object)", () => {
     test("splits the options from the properties, and saves them as before", () => {
         const { advance } = useManualDriver();
-        const id = canvas.animate("a", { x: 100, alpha: [1, 0], duration: 0.5, ease: "linear", completeOnContinue: false });
+        const id = canvas.animate("a", { x: 100, alpha: [1, 0], duration: 0.5, ease: "linear", completeOnContinue: false })?.id;
         const args = tickers.find(id!)!.args;
         expect(args.keyframes).toEqual({ x: 100, alpha: [1, 0] });
         expect(args.options).toEqual({ duration: 0.5, ease: "linear", completeOnContinue: false });
@@ -296,13 +296,13 @@ describe("canvas.animate in the style of Anime.js (properties and options in one
 
     test("takes the priority as third argument", () => {
         useManualDriver();
-        const id = canvas.animate("a", { x: 10, duration: 1 }, PIXI.UPDATE_PRIORITY.HIGH);
+        const id = canvas.animate("a", { x: 10, duration: 1 }, PIXI.UPDATE_PRIORITY.HIGH)?.id;
         expect(tickers.find(id!)!.priority).toBe(PIXI.UPDATE_PRIORITY.HIGH);
     });
 
     test("gives the id to Anime.js, so tools such as the Anime.js editor can find the animation", () => {
         useManualDriver();
-        const id = canvas.animate("a", { id: "Hero lift", x: 10, duration: 1 });
+        const id = canvas.animate("a", { id: "Hero lift", x: 10, duration: 1 })?.id;
         const ticker = tickers.find(id!) as AnimejsTicker;
         expect(ticker.args.options).toMatchObject({ id: "Hero lift" });
         expect((ticker.animation as any).id).toBe("Hero lift");
@@ -332,6 +332,174 @@ describe("canvas.animate in the style of Anime.js (properties and options in one
         expect(deprecations.length).toBeLessThanOrEqual(1);
         canvas.animate("a", { x: 0, duration: 0.5 });
         expect(warn.mock.calls.filter(([message]) => String(message).includes("deprecated"))).toEqual(deprecations);
+    });
+});
+
+describe("controls returned by canvas.animate and canvas.timeline", () => {
+    test("canvas.animate returns the controls of its ticker; the deprecated forms keep returning the id", () => {
+        useManualDriver();
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const controls = canvas.animate("a", { x: 100, duration: 1 });
+        expect(controls).toBeTypeOf("object");
+        expect(tickers.find(controls!.id)).toBeInstanceOf(AnimejsTicker);
+
+        const oldForm = canvas.animate("a", { x: 100 }, { duration: 1 });
+        expect(oldForm).toBeTypeOf("string");
+        const sequenceForm = canvas.animate("a", [[{ x: 1 }, { duration: 1 }]]);
+        expect(sequenceForm).toBeTypeOf("string");
+        expect(tickers.find(sequenceForm!)).toBeInstanceOf(AnimejsTicker);
+    });
+
+    test("pause() and resume() go through the ticker, and paused reflects them", () => {
+        const { advance } = useManualDriver();
+        const controls = canvas.animate("a", { x: 100, duration: 1, ease: "linear" })!;
+        advance(200);
+        const reached = elements.a.x;
+        expect(controls.paused).toBe(false);
+
+        expect(controls.pause()).toBe(controls);
+        expect(controls.paused).toBe(true);
+        expect(tickers.find(controls.id)!.paused).toBe(true);
+        advance(400);
+        expect(elements.a.x).toBe(reached);
+
+        expect(controls.resume()).toBe(controls);
+        expect(controls.paused).toBe(false);
+        advance(200);
+        expect(elements.a.x).toBeGreaterThan(reached);
+    });
+
+    test("complete() jumps to the end and runs the completion of the ticker", async () => {
+        useManualDriver();
+        const other = canvas.animate("b", { x: 100, duration: 1 })!.pause();
+        const controls = canvas.animate("a", { x: 100, duration: 1, tickerIdToResume: other.id })!;
+        await controls.complete();
+        expect(elements.a.x).toBe(100);
+        expect(tickers.find(controls.id)).toBeUndefined();
+        expect(other.paused).toBe(false);
+    });
+
+    test("remove() stops the animation without completing it", () => {
+        const { advance } = useManualDriver();
+        const controls = canvas.animate("a", { x: 100, duration: 1, ease: "linear" })!;
+        advance(200);
+        const reached = elements.a.x;
+        controls.remove();
+        expect(tickers.find(controls.id)).toBeUndefined();
+        expect(controls.paused).toBe(false);
+        advance(400);
+        expect(elements.a.x).toBe(reached);
+    });
+
+    test("the controls keep working after the ticker is rebuilt from a save, with the same id", () => {
+        const { advance } = useManualDriver();
+        const controls = canvas.animate("a", { x: 100, duration: 1, ease: "linear" })!;
+        advance(200);
+        controls.pause();
+        // What a save keeps, and how canvas.restore rebuilds it (same id, paused again).
+        const saved = JSON.parse(JSON.stringify(tickers.find(controls.id)!.args));
+        tickers.removeAll();
+        const ticker = RegisteredTickers.getInstance<any>("animejs", saved, {
+            id: controls.id,
+            canvasElementAliases: ["a"],
+        })!;
+        tickers.add(["a"], ticker);
+        ticker.pause();
+
+        expect(controls.paused).toBe(true);
+        const reached = elements.a.x;
+        controls.resume();
+        advance(200);
+        expect(elements.a.x).toBeGreaterThan(reached);
+    });
+
+    test("the sequence form of canvas.animate warns once that it is deprecated", () => {
+        useManualDriver();
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        canvas.animate("a", [[{ x: 1 }, { duration: 1 }]]);
+        canvas.animate("b", [[{ x: 1 }, { duration: 1 }]]);
+        const deprecations = warn.mock.calls.filter(([message]) => String(message).includes("canvas.timeline"));
+        expect(deprecations.length).toBeLessThanOrEqual(1);
+    });
+});
+
+describe("canvas.timeline", () => {
+    test("adds the steps in order, with positions and labels, and plays them", () => {
+        const { advance } = useManualDriver();
+        const controls = canvas
+            .timeline()
+            .add("a", { x: 100, duration: 0.5, ease: "linear" })
+            .add("b", { x: 100, duration: 0.5, ease: "linear" }, "<<")
+            .label("hit")
+            .add("a", { alpha: 0, duration: 0.5, ease: "linear" }, "hit+=0.25")
+            .play();
+        expect(controls).toBeTypeOf("object");
+        advance(250);
+        expect(elements.a.x).toBeGreaterThan(30);
+        expect(elements.b.x).toBeGreaterThan(30);
+        expect(elements.b.x).toBeLessThan(70);
+        advance(400); // 0.65 s: both moves ended, the fade has not started yet
+        expect(elements.a.x).toBe(100);
+        expect(elements.b.x).toBe(100);
+        expect(elements.a.alpha).toBe(1);
+        advance(350); // 1 s: half of the fade
+        expect(elements.a.alpha).toBeGreaterThan(0.3);
+        expect(elements.a.alpha).toBeLessThan(0.7);
+        advance(400);
+        expect(elements.a.alpha).toBe(0);
+    });
+
+    test("saves plain data: split properties and timing, targets, labels and the ids for the Anime.js editor", () => {
+        useManualDriver();
+        const controls = canvas
+            .timeline({ id: "Intro", loop: 1 }, PIXI.UPDATE_PRIORITY.HIGH)
+            .add("a", { id: "Slide", x: 100, duration: 0.8 })
+            .label("hit")
+            .add(["a", "b"], { alpha: 0, duration: 0.4 }, "hit")
+            .play()!;
+        const ticker = tickers.find(controls.id) as AnimejsTicker;
+        expect(ticker.priority).toBe(PIXI.UPDATE_PRIORITY.HIGH);
+        expect(ticker.canvasElementAliases).toEqual(["a", "b"]);
+        expect(JSON.parse(JSON.stringify(ticker.args.sequence))).toEqual([
+            { target: "a", keyframes: { x: 100 }, options: { id: "Slide", duration: 0.8 } },
+            { label: "hit" },
+            { target: ["a", "b"], keyframes: { alpha: 0 }, options: { duration: 0.4 }, position: "hit" },
+        ]);
+        expect(ticker.args.options).toEqual({ id: "Intro", loop: 1 });
+        expect((ticker.animation as any).id).toBe("Intro");
+    });
+
+    test("accepts canvas elements as well as aliases", () => {
+        useManualDriver();
+        (elements.a as any).label = "a";
+        const controls = canvas.timeline().add(elements.a as any, { x: 1, duration: 1 }).play()!;
+        expect(tickers.find(controls.id)!.canvasElementAliases).toEqual(["a"]);
+    });
+
+    test("play() returns the same controls as canvas.animate", async () => {
+        const { advance } = useManualDriver();
+        const controls = canvas.timeline().add("a", { x: 100, duration: 1, ease: "linear" }).play()!;
+        advance(200);
+        controls.pause();
+        expect(controls.paused).toBe(true);
+        const reached = elements.a.x;
+        advance(300);
+        expect(elements.a.x).toBe(reached);
+        controls.resume();
+        await controls.complete();
+        expect(elements.a.x).toBe(100);
+        expect(tickers.find(controls.id)).toBeUndefined();
+    });
+
+    test("only plain data is kept: a function forced past the types is not saved", () => {
+        useManualDriver();
+        const controls = canvas
+            .timeline()
+            .add("a", { x: (() => 1) as any, alpha: 0, duration: 1 })
+            .play()!;
+        const ticker = tickers.find(controls.id) as AnimejsTicker;
+        expect(ticker.args.sequence![0]).toMatchObject({ keyframes: { alpha: 0 } });
+        expect("x" in (ticker.args.sequence![0] as any).keyframes).toBe(false);
     });
 });
 

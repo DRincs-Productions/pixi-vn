@@ -1,4 +1,6 @@
 import CanvasManagerStatic from "@canvas/CanvasManagerStatic";
+import AnimationController from "@canvas/classes/AnimationController";
+import CanvasTimelineBuilder from "@canvas/classes/CanvasTimelineBuilder";
 import RegisteredCanvasComponents, {
     setMemoryContainer,
 } from "@canvas/decorators/canvas-element-decorator";
@@ -10,11 +12,13 @@ import {
     type SystemPausable,
     systemPausedVideos,
 } from "@canvas/functions/media-system-pause";
+import type AnimationControls from "@canvas/interfaces/AnimationControls";
 import type { CanvasBaseInterface } from "@canvas/interfaces/CanvasBaseInterface";
 import type CanvasGameState from "@canvas/interfaces/CanvasGameState";
 import type CanvasHtmlLayersInterface from "@canvas/interfaces/CanvasHtmlLayersInterface";
 import type CanvasLayersInterface from "@canvas/interfaces/CanvasLayersInterface";
 import type CanvasManagerInterface from "@canvas/interfaces/CanvasManagerInterface";
+import type CanvasTimeline from "@canvas/interfaces/CanvasTimeline";
 import type CanvasBaseItemMemory from "@canvas/interfaces/memory/CanvasBaseItemMemory";
 import { CANVAS_APP_GAME_LAYER_ALIAS } from "@constants";
 import { GameUnifier, PixiError } from "@drincs/pixi-vn/core";
@@ -368,7 +372,8 @@ export default class CanvasManager implements CanvasManagerInterface {
         components: T | string | (string | T)[],
         parameters: AnimationParameters<T>,
         priority?: UPDATE_PRIORITY,
-    ): string | undefined;
+    ): AnimationControls | undefined;
+    /** @deprecated Use `canvas.timeline(options).add(components, { ...keyframes, ...timing }, position).play()`. */
     animate<T extends CanvasBaseInterface<any>>(
         components: T | string,
         sequence: (Segment<T> | SegmentWithOptions<T>)[],
@@ -387,8 +392,14 @@ export default class CanvasManager implements CanvasManagerInterface {
         parameters: AnimationParameters<T> | (Segment<T> | SegmentWithOptions<T>)[],
         optionsOrPriority?: AnimationOptions | SequenceOptions | UPDATE_PRIORITY,
         priority?: UPDATE_PRIORITY,
-    ): string | undefined {
-        return GameUnifier.animate(components, parameters, optionsOrPriority, priority);
+    ): AnimationControls | string | undefined {
+        const id = GameUnifier.animate(components, parameters, optionsOrPriority, priority);
+        // Only the current form returns the controls: the deprecated ones keep returning the ticker id.
+        const deprecatedForm = Array.isArray(parameters) || typeof optionsOrPriority === "object";
+        return deprecatedForm || id === undefined ? id : new AnimationController(id);
+    }
+    timeline(options?: SequenceOptions, priority?: UPDATE_PRIORITY): CanvasTimeline {
+        return new CanvasTimelineBuilder(options, priority);
     }
 
     /* Layers Methods */

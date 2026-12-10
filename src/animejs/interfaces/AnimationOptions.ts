@@ -63,6 +63,15 @@ export type Keyframes<T = CanvasBaseInterface<any>> = {
  */
 export type AnimationParameters<T = CanvasBaseInterface<any>> = Keyframes<T> & AnimationOptions;
 
+/**
+ * The parameters of one step of `canvas.timeline(...).add(...)`: the properties to animate and the timing of the
+ * step (in seconds), in the same object. Only plain, JSON-serializable data: the Pixi'VN ticker options belong to the
+ * whole timeline.
+ * @example
+ * { id: "Slide", x: 600, duration: 0.8, ease: "outQuad" }
+ */
+export type TimelineSegment<T = CanvasBaseInterface<any>> = Keyframes<T> & TimingOptions;
+
 /** Every key of {@link AnimationOptions}: the type check makes sure a new option cannot be missed. */
 const optionKeys = {
     id: true,
@@ -121,13 +130,24 @@ export interface SequenceLabel {
 
 export type SequenceStep = SequenceAnimation | SequenceLabel;
 
+/** A step built by `canvas.timeline(...)`: an animation (properties and timing in one object) or a label. */
+export type CanvasTimelineStep =
+    | { target: string | string[]; parameters: TimelineSegment; position?: TimelinePosition }
+    | SequenceLabel;
+
 /** The options of one segment of a sequence: its timing and where it starts on the timeline. */
 export type SegmentOptions = TimingOptions & Pick<SequenceAnimation, "position">;
 
-/** A segment of the sequence form of `animejs.animate` (and `canvas.animate`): the properties to animate. */
+/**
+ * A segment of the sequence form of `animejs.animate` (and `canvas.animate`): the properties to animate.
+ * @deprecated The sequence form is deprecated: use `canvas.timeline(...).add(...)` and {@link TimelineSegment}.
+ */
 export type Segment<T = CanvasBaseInterface<any>> = [Keyframes<T>];
 
-/** A segment of the sequence form of `animejs.animate` (and `canvas.animate`), with its own timing and position. */
+/**
+ * A segment of the sequence form of `animejs.animate` (and `canvas.animate`), with its own timing and position.
+ * @deprecated The sequence form is deprecated: use `canvas.timeline(...).add(...)` and {@link TimelineSegment}.
+ */
 export type SegmentWithOptions<T = CanvasBaseInterface<any>> = [
     Keyframes<T>,
     SegmentOptions,

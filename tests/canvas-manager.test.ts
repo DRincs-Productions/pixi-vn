@@ -195,8 +195,20 @@ describe("tickers namespace", () => {
         expect(ticker.play).toHaveBeenCalledOnce();
     });
 
-    test("tickers.isPaused always returns false (stub kept for backward compatibility)", () => {
+    test("tickers.isPaused reports the paused state by ticker id or by canvas alias", () => {
         expect(tickers.isPaused("alien")).toBe(false);
+        const ticker = createTicker(false);
+        (ticker as any).canvasElementAliases = ["alien"];
+        (ticker as any).alias = "RotateTicker";
+        TickersManagerStatic._currentTickers.set("t1", { ticker } as any);
+        expect(tickers.isPaused("alien", "t1")).toBe(false);
+        expect(tickers.isPaused("alien")).toBe(false);
+
+        ticker.pause();
+        expect(tickers.isPaused("ignored", "t1")).toBe(true);
+        expect(tickers.isPaused("alien")).toBe(true);
+        expect(tickers.isPaused("other")).toBe(false);
+        expect(tickers.isPaused("alien", "missing")).toBe(false);
     });
 
     test("tickers.transfer removes the old alias from a ticker's canvasElementAliases in 'move' mode", () => {

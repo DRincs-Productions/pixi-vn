@@ -22,7 +22,7 @@
     "check": "biome check",
     "format": "biome format --write",
     "test": "vitest",
-    "test:types": "tsc -p tests/types/game-state-augmentation/tsconfig.json",
+    "test:types": "tsc -p tests/types/game-state-augmentation/tsconfig.json && tsc -p tests/types/canvas-animate/tsconfig.json",
     "test:cdn": "bun run build && node scripts/test-pencode-local.mjs",
     "docs": "typedoc",
     "playground": "bun run build && node scripts/sync-playground.mjs && bun run start --workspace=playground",

@@ -18,7 +18,7 @@ function createSprite() {
 
 function spyOnCanvas(target: import("../src/canvas").CanvasBaseInterface<any> | undefined) {
     vi.spyOn(canvas, "find").mockReturnValue(target);
-    return vi.spyOn(canvas, "animate").mockReturnValue("ticker-id");
+    return vi.spyOn(canvas, "animate").mockReturnValue({ id: "ticker-id" } as any);
 }
 
 function expectCloseArray(actual: number[], expected: number[]) {

@@ -292,7 +292,7 @@ describe("fadeComponent: softens the pop-in/pop-out for blur/flash (default true
 
     function spyOnCanvas(target: import("../src/canvas").CanvasBaseInterface<any> | undefined) {
         vi.spyOn(canvas, "find").mockReturnValue(target);
-        return vi.spyOn(canvas, "animate").mockReturnValue("fade-ticker-id");
+        return vi.spyOn(canvas, "animate").mockReturnValue({ id: "fade-ticker-id" } as any);
     }
 
     test("blurOut fades the component's own alpha out by default, timed against the last quarter of duration", () => {
@@ -429,7 +429,7 @@ test("showWithDissolve loads a fresh unloaded ImageSprite before fading it in", 
     const load = vi.spyOn(sprite, "load").mockReturnValue(loaded);
     vi.spyOn(canvas, "find").mockReturnValue(undefined);
     vi.spyOn(canvas, "add").mockImplementation(() => {});
-    const animate = vi.spyOn(canvas, "animate").mockReturnValue("show-ticker");
+    const animate = vi.spyOn(canvas, "animate").mockReturnValue({ id: "show-ticker" } as any);
 
     const result = transitions.showWithDissolve("alias", sprite, { duration: 1 });
 

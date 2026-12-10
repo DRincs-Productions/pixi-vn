@@ -1,6 +1,7 @@
 export type {
     AnimationOptions,
     AnimationParameters,
+    CanvasTimelineStep,
     DriverConfig,
     DriverMode,
     Keyframes,
@@ -11,6 +12,7 @@ export type {
     SequenceLabel,
     SequenceOptions,
     SequenceStep,
+    TimelineSegment,
     TimingOptions,
 } from "@drincs/pixi-vn/animejs";
 export * from "@drincs/pixi-vn/canvas";
@@ -226,6 +228,9 @@ export namespace Game {
             // animate function
             animate: (components, keyframes, options, priority) => {
                 return animejs.animate(components, keyframes, options, priority);
+            },
+            timeline: (steps, options, priority) => {
+                return animejs.playTimeline(steps, options, priority);
             },
             animateFilter: (
                 components,

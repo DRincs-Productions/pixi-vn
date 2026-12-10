@@ -44,8 +44,12 @@ zoomOut("liam", { direction: "right", duration: 0.5 });
 seconds** as in the rest of Pixi'VN (`duration`, `delay`, `loop`, `alternate`, `ease` such as `"outQuad"`/`"inOutSine"`,
 `spring`, ...) — plus a `completeOnContinue` flag (default `true`) that finishes the transition
 immediately when the player advances the narration before the animation ends — leave this at its
-default unless you specifically want an animation to be interruptible/ignored. Since **v1.10.0**;
-before that the options were `motion`'s (see `pixi-vn-migration`).
+default unless you specifically want an animation to be interruptible/ignored.
+
+`props` also accepts an `id`, passed to Anime.js. Do **not** add one to transitions and effects by
+default: add it only when asked. Then use `"{label id} - {transition or effect name} - {what it does}"`,
+where the description is in English and has five words or fewer, e.g.
+`moveIn("liam", "liam-neutral", { id: "intro - moveIn - liam enters", duration: 0.5 })`.
 
 ### Generic reveal/filter transitions: wipe, iris, split, flash, blur, pixelate, glitch, twist, warp, ripple, noiseDissolve, tv, pinch
 
@@ -161,7 +165,7 @@ export default async function showWithDissolve(
   const { completeOnContinue = true, ...options } = props;
   canvas.add(alias, component);
   component.alpha = 0;
-  const id = canvas.animate(alias, { alpha: 1, ...options, completeOnContinue }, priority);
+  const id = canvas.animate(alias, { alpha: 1, ...options, completeOnContinue }, priority)?.id;
   if (component.haveEmptyTexture) await component.load();
   if (id) return [id];
 }

@@ -334,7 +334,7 @@ export namespace transitions {
                     completeOnContinue: false,
                 },
                 priority,
-            );
+            )?.id;
         } else {
             canvas.animate(
                 alias,
@@ -345,7 +345,7 @@ export namespace transitions {
                     completeOnContinue: false,
                 },
                 priority,
-            );
+            )?.id;
         }
     }
 
@@ -465,7 +465,7 @@ export namespace transitions {
                 completeOnContinue,
             },
             priority,
-        );
+        )?.id;
         idShow && res.push(idShow);
         // return the ids of the tickers
         if (res.length > 0) {
@@ -502,7 +502,7 @@ export namespace transitions {
                 completeOnContinue,
             },
             priority,
-        );
+        )?.id;
         if (id) {
             return [id];
         }
@@ -565,7 +565,7 @@ export namespace transitions {
                 completeOnContinue,
             },
             priority,
-        );
+        )?.id;
         if (idShow) {
             // remove the old component
             const idHide = removeWithDissolve(
@@ -734,7 +734,7 @@ export namespace transitions {
                 completeOnContinue,
             },
             priority,
-        );
+        )?.id;
         idShow && res.push(idShow);
         const idBlur = addMoveMotionBlur(
             alias,
@@ -807,7 +807,7 @@ export namespace transitions {
                 completeOnContinue,
             },
             priority,
-        );
+        )?.id;
         const idBlur = addMoveMotionBlur(
             alias,
             component,
@@ -967,7 +967,7 @@ export namespace transitions {
                 completeOnContinue,
             },
             priority,
-        );
+        )?.id;
         idShow && res.push(idShow);
         // return the ids of the tickers
         if (res.length > 0) {
@@ -1046,7 +1046,7 @@ export namespace transitions {
                 completeOnContinue,
             },
             priority,
-        );
+        )?.id;
         if (id) {
             return [id];
         }
@@ -1175,7 +1175,7 @@ export namespace transitions {
                 completeOnContinue,
             },
             priority,
-        );
+        )?.id;
         idShow && res.push(idShow);
         const idBlur = addMoveMotionBlur(
             alias,
@@ -2185,7 +2185,7 @@ export namespace transitions {
                 ...visibilityTiming,
             },
             options.priority,
-        );
+        )?.id;
         const newVisibilityId = canvas.animate(
             alias,
             {
@@ -2193,7 +2193,7 @@ export namespace transitions {
                 ...visibilityTiming,
             },
             options.priority,
-        );
+        )?.id;
         if (options.completeOnContinue) {
             oldVisibilityId && tickers.completeOnStepEnd({ id: oldVisibilityId });
             newVisibilityId && tickers.completeOnStepEnd({ id: newVisibilityId });
@@ -2328,7 +2328,7 @@ export namespace transitions {
                     delay: resolvedDelay,
                 },
                 priority,
-            );
+            )?.id;
             if (visibilityId && completeOnContinue) {
                 tickers.completeOnStepEnd({ id: visibilityId });
             }
@@ -2900,7 +2900,7 @@ export namespace transitions {
                     aliasToRemoveAfter,
                 },
                 priority,
-            ),
+            )?.id,
             addMotionFilterEffect(
                 alias,
                 component,

@@ -15,9 +15,11 @@ import type {
     UPDATE_PRIORITY,
 } from "@drincs/pixi-vn/pixi.js";
 import type { Devtools } from "@pixi/devtools";
+import type AnimationControls from "./AnimationControls";
 import type { CanvasBaseInterface } from "./CanvasBaseInterface";
 import type CanvasGameState from "./CanvasGameState";
 import type CanvasHtmlLayersInterface from "./CanvasHtmlLayersInterface";
+import type CanvasTimeline from "./CanvasTimeline";
 import type CanvasLayersInterface from "./CanvasLayersInterface";
 import type CanvasBaseItemMemory from "./memory/CanvasBaseItemMemory";
 
@@ -232,18 +234,20 @@ export default interface CanvasManagerInterface {
      * `duration`, `delay`, `loop`, `alternate`, `ease`, `spring`, ...) and the Pixi’VN ticker options
      * (`completeOnContinue`, `aliasToRemoveAfter`, ...): every key of `AnimationOptions` is an option.
      * @param priority The priority of the PixiJS ticker. This parameter sets the ticker's priority. @default UPDATE_PRIORITY.NORMAL
-     * @returns The function returns the ID of the ticker created to animate the component(s).
+     * @returns The controls of the animation (`pause()`, `resume()`, `complete()`, `remove()`, `paused`, and `id`,
+     * the id of its ticker), or `undefined` if the animation was not started.
      * @template T The type of Pixi’VN component(s) being animated.
      * @example
      * ```ts
-     * canvas.animate("alien", { x: 300, alpha: [0, 1], duration: 1, ease: "outQuad" });
+     * const fly = canvas.animate("alien", { x: 300, alpha: [0, 1], duration: 1, ease: "outQuad" });
+     * fly?.pause();
      * ```
      */
     animate<T extends CanvasBaseInterface<any>>(
         components: T | string | (string | T)[],
         parameters: AnimationParameters<T>,
         priority?: UPDATE_PRIORITY,
-    ): string | undefined;
+    ): AnimationControls | undefined;
     /**
      * Animate a Pixi’VN component with a sequence of segments, played one after the other with
      * [Anime.js](https://animejs.com/documentation/timeline) (unless a segment sets its own `position`).
@@ -258,13 +262,8 @@ export default interface CanvasManagerInterface {
      * @param priority The priority of the PixiJS ticker. This parameter sets the ticker's priority. @default UPDATE_PRIORITY.NORMAL
      * @returns The function returns the ID of the ticker created to animate the component(s).
      * @template T The type of Pixi’VN component(s) being animated.
-     * @example
-     * ```ts
-     * canvas.animate("alien", [
-     *     [{ x: 300 }, { duration: 0.8 }],
-     *     [{ alpha: 0 }, { duration: 0.4, position: "<<" }],
-     * ], { loop: 1 });
-     * ```
+     * @deprecated Use {@link timeline}:
+     * `canvas.timeline({ loop: 1 }).add("alien", { x: 300, duration: 0.8 }).add("alien", { alpha: 0, duration: 0.4 }, "<<").play()`.
      */
     animate<T extends CanvasBaseInterface<any>>(
         components: T | string,
@@ -298,6 +297,27 @@ export default interface CanvasManagerInterface {
         options: Omit<AnimationOptions, "id"> | undefined,
         priority?: UPDATE_PRIORITY,
     ): string | undefined;
+    /**
+     * Creates a timeline of animations on canvas elements, in the style of Anime.js `createTimeline()`: add the
+     * steps with `add(elements, { ...properties, ...timing }, position)` and `label(name, position)`, then start it
+     * with `play()`, which returns the controls of the timeline.
+     *
+     * Pixi’VN will keep track of the animation state of the timeline, and save it in saves. For this reason
+     * everything is plain data: there is no `call`, `sync` or callback.
+     * @param options The options of the whole timeline (`loop`, `alternate`, `playbackRate`, ..., times in seconds)
+     * and the Pixi’VN ticker options (`completeOnContinue`, `aliasToRemoveAfter`, ...).
+     * @param priority The priority of the PixiJS ticker. @default UPDATE_PRIORITY.NORMAL
+     * @example
+     * ```ts
+     * const intro = canvas
+     *     .timeline({ loop: 1 })
+     *     .add("liam", { x: 600, duration: 0.8 })
+     *     .add("liam", { angle: 15, duration: 0.8 }, "<<")
+     *     .play();
+     * intro?.pause();
+     * ```
+     */
+    timeline(options?: SequenceOptions, priority?: UPDATE_PRIORITY): CanvasTimeline;
     /* Layers Methods */
 
     /**

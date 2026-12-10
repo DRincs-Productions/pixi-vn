@@ -43,7 +43,7 @@ function spyOnTransition(existing?: CanvasBaseInterface<any>) {
     vi.spyOn(canvas, "add").mockImplementation(() => undefined as any);
     vi.spyOn(canvas, "editAlias").mockImplementation(() => undefined as any);
     vi.spyOn(canvas, "copyCanvasElementProperty").mockImplementation(() => undefined as any);
-    const animate = vi.spyOn(canvas, "animate").mockReturnValue("canvas-ticker");
+    const animate = vi.spyOn(canvas, "animate").mockReturnValue({ id: "canvas-ticker" } as any);
     const animateFilter = vi.spyOn(filters, "animate").mockReturnValue("filter-ticker");
     return { animate, animateFilter };
 }

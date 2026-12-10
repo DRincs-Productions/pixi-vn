@@ -76,7 +76,9 @@ export type {
     TextOptions,
     VideoSpriteOptions,
 } from "./interfaces/canvas-options";
+export type { default as AnimationControls } from "./interfaces/AnimationControls";
 export type { CanvasBaseInterface } from "./interfaces/CanvasBaseInterface";
+export type { default as CanvasTimeline } from "./interfaces/CanvasTimeline";
 export type { default as CanvasGameState } from "./interfaces/CanvasGameState";
 export type { default as CanvasHtmlLayersInterface } from "./interfaces/CanvasHtmlLayersInterface";
 export type { default as CanvasLayersInterface } from "./interfaces/CanvasLayersInterface";

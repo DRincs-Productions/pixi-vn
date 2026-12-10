@@ -5,7 +5,7 @@ import {
     setAnimejsDriver,
     timeline,
 } from "@drincs/pixi-vn/animejs";
-import { Assets, canvas, showImage } from "@drincs/pixi-vn/canvas";
+import { type AnimationControls, Assets, canvas, showImage } from "@drincs/pixi-vn/canvas";
 import { narration } from "@drincs/pixi-vn/narration";
 import { default as PIXI } from "@drincs/pixi-vn/pixi.js";
 import { registerTestLabel } from "./registry";
@@ -136,9 +136,11 @@ registerTestLabel(
     CATEGORY,
 );
 
+let intro: AnimationControls | undefined;
+
 registerTestLabel(
     "animejs-canvas-animate-example",
-    "Animejs: canvas.animate (keyframes and sequence forms)",
+    "Animejs: canvas.animate, canvas.timeline and their controls",
     [
         async () => {
             await showTargets();
@@ -149,18 +151,38 @@ registerTestLabel(
         () => {
             canvas.animate([a, b], { y: canvas.height * 0.3, alpha: 0.4, duration: 1, ease: "outQuad" });
             narration.dialogue = {
-                text: "Both triangles should rise and fade to 0.4 together. Continue to run the sequence form on the first triangle.",
+                text: "Both triangles should rise and fade to 0.4 together. Continue to play a canvas.timeline on both triangles.",
             };
         },
         () => {
-            canvas.animate(a, [
-                [{ x: canvas.width * 0.5 }, { duration: 0.6, ease: "inOutQuad" }],
-                [{ angle: 180 }, { duration: 0.6, ease: "linear", position: "<<" }],
-                [{ alpha: 1, scaleX: 1.5 }, { duration: 0.4 }],
-                [{ y: canvas.height * 0.5 }],
-            ]);
+            intro = canvas
+                .timeline({ loop: 3, alternate: true })
+                .add(a, { x: canvas.width * 0.5, duration: 0.6, ease: "inOutQuad" })
+                .add(a, { angle: 180, duration: 0.6, ease: "linear" }, "<<")
+                .label("hit")
+                .add(b, { alpha: 1, scaleX: 1.5, duration: 0.4 }, "hit+=0.2")
+                .add([a, b], { y: canvas.height * 0.5, duration: 1 })
+                .play();
             narration.dialogue = {
-                text: "Expected: the first triangle moves to the center while rotating 180° (same 0.6 s), then gets opaque and wider (0.4 s), then moves down to the middle (default 1 s). Close this label to go back to the menu.",
+                text: "Expected, back and forth 4 times: the first triangle moves to the center while rotating 180° (0.6 s); 0.2 s later the second gets opaque and wider (0.4 s); then both move down to the middle (1 s). Continue to pause it.",
+            };
+        },
+        () => {
+            intro?.pause();
+            narration.dialogue = {
+                text: `Paused through the controls returned by play() (paused: ${intro?.paused}, ticker id: ${intro?.id}). Both triangles should be still. Continue to resume.`,
+            };
+        },
+        () => {
+            intro?.resume();
+            narration.dialogue = {
+                text: `Resumed (paused: ${intro?.paused}). Continue to complete it.`,
+            };
+        },
+        async () => {
+            await intro?.complete();
+            narration.dialogue = {
+                text: "complete() jumped to the end of the timeline. Close this label to go back to the menu.",
             };
         },
     ],

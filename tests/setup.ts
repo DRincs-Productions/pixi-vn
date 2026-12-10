@@ -105,6 +105,7 @@ GameUnifier.init({
     animate: (target, animationProps, options, priority) => {
         return animejs.animate(target, animationProps, options, priority);
     },
+    timeline: (steps, options, priority) => animejs.playTimeline(steps, options, priority),
     animateFilter: (target, filter, keyframes, options, priority, apply, cleanup) => {
         return animejs.animateFilter(target, filter, keyframes, options, priority, apply, cleanup);
     },
