@@ -1,7 +1,7 @@
 {
   "name": "@drincs/pixi-vn",
   "description": "Pixi'VN is a very versatile and powerful game/story-driven engine.",
-  "version": "1.10.3",
+  "version": "1.10.4",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
