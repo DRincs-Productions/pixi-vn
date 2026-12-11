@@ -18,13 +18,13 @@ registerTestLabel(
             Assets.add({ alias: imageB, src: imageData("#2f6690") });
             await Assets.load([imageA, imageB]);
             canvas.clear();
-            await transitions.splitIn("split-image", imageA, { duration: 1.5 });
+            await transitions.splitIn({ alias: "split-image", component: imageA }, { duration: 1.5 });
             narration.dialogue = {
                 text: "splitIn (vertical, centered): two panels should slide together from the top/bottom edges to reveal the orange image. Continue for a horizontal, off-center split.",
             };
         },
         async () => {
-            await transitions.splitIn("split-image", imageB, {
+            await transitions.splitIn({ alias: "split-image", component: imageB }, {
                 orientation: "horizontal",
                 origin: 0.25,
                 duration: 1.5,

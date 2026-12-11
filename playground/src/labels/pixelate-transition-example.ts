@@ -18,13 +18,13 @@ registerTestLabel(
             Assets.add({ alias: imageB, src: imageData("#2f6690") });
             await Assets.load([imageA, imageB]);
             canvas.clear();
-            await transitions.pixelateIn("pixelate-image", imageA, { duration: 1.5 });
+            await transitions.pixelateIn({ alias: "pixelate-image", component: imageA }, { duration: 1.5 });
             narration.dialogue = {
                 text: "pixelateIn (default pixel size 32): the orange image should start heavily pixelated and resolve into focus. Continue for a stronger, slower pixelation.",
             };
         },
         async () => {
-            await transitions.pixelateIn("pixelate-image", imageB, { pixelSize: 64, duration: 2 });
+            await transitions.pixelateIn({ alias: "pixelate-image", component: imageB }, { pixelSize: 64, duration: 2 });
             narration.dialogue = {
                 text: "pixelateIn (pixel size 64): should start even blockier and resolve smoothly. Continue to test pixelateOut.",
             };

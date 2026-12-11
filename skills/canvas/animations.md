@@ -2,97 +2,116 @@
 
 ## Property animation and sequences
 
-`canvas.animate(componentOrAlias, keyframes, options, priority)` is the primitive all transition
-helpers are built on ([Anime.js `animate`](https://animejs.com/documentation/animation) semantics
-since v1.10.0: a keyframe is a target value or an array of values, `options` supports `duration`
-and `delay` in seconds, `ease`, `loop`, `alternate`, `spring`, etc.). Besides the component's
-own properties, `pivotX`/`pivotY`/`scaleX`/`scaleY` can be animated. Pixi'VN tracks animation state
+`canvas.animate(componentOrAlias, parameters, priority)` is the primitive all transition
+helpers are built on. Like [Anime.js `animate`](https://animejs.com/documentation/animation),
+the properties to animate and the options go in the **same object**:
+
+```ts
+canvas.animate("alien", { x: 300, alpha: [0, 1], duration: 1, ease: "outQuad", completeOnContinue: true });
+```
+
+Every key of `AnimationOptions` is an option: `duration`, `delay`, `loopDelay` (seconds), `ease`, `spring`,
+`loop`, `alternate`, `reversed`, `playbackRate`, `id`, ..., and the Pixi'VN ticker options
+(`completeOnContinue`, `aliasToRemoveAfter`, `tickerIdToResume`, `tickerAliasToResume`). Every other key is
+a property to animate: a target value or an array of values. Besides the component's own properties,
+`pivotX`/`pivotY`/`scaleX`/`scaleY` can be animated. Pixi'VN tracks animation state
 so it can be saved/restored — this is why you should prefer `canvas.animate` (or the transition
 helpers) over driving PixiJS directly with your own `requestAnimationFrame` loop. Keyframes and
 options must be plain data (no functions), since they are saved. A keyframe can also be a list of
 tweens with their own timing, e.g. `{ alpha: [{ to: 1, duration: 0.2 }, { to: 0, duration: 0.8 }] }`.
-Pixi'VN converts every time (options, tweens, positions) to the milliseconds of Anime.js.
+Pixi'VN sets the Anime.js engine to seconds (`engine.timeUnit = "s"`), so every time (options, tweens,
+positions) is passed to Anime.js as written. Do not set the engine back to milliseconds.
 
-`canvas.animate` also has a **sequence** form: the second argument is an array of segments,
-`[keyframes]` or `[keyframes, options]`, played one after the other. A segment's options are its
-own timing plus `position` (where it starts: `"<<"` together with the previous segment, `"+=0.2"`
-0.2 s after it ends, a number is the time from the start, ...), and the third argument holds the
-options of the whole sequence (`loop`, `alternate`, `completeOnContinue`, ...):
+`canvas.animate` returns the **controls** of the animation (`AnimationControls`), or `undefined` if it
+was not started: `pause()`, `resume()`, `complete()` (jumps to the end and runs the completion, async),
+`remove()` (stops it without completing), `paused`, and `id`, the id of its ticker. They act through
+`tickers` by id, so the state they change is saved, and they keep working after a save is loaded:
 
 ```ts
-canvas.animate("liam", [
-  [{ x: 600 }, { duration: 0.8, ease: "inOutQuad" }],
-  [{ angle: 15 }, { duration: 0.8, position: "<<" }], // rotates while moving
-  [{ alpha: 0 }, { duration: 0.3 }],
-], { loop: 1 });
+const lift = canvas.animate("hero", { y: 180, duration: 1.2 });
+lift?.pause();
+lift?.resume();
+await lift?.complete();
+tickers.find(lift!.id); // the ticker, for anything else
 ```
+
+To play several animations on a **timeline**, use `canvas.timeline(options, priority)`, in the style of
+Anime.js `createTimeline()`: `add(elements, { ...properties, ...timing }, position)` adds a step,
+`label(name, position)` names a point of the timeline, and `play()` starts it and returns the same
+controls. `position` says where a step starts: `"<<"` together with the previous step, `"<"` when it
+ends, `"+=0.2"` 0.2 s after it ends, a number is the time from the start, a label, `"hit+=0.2"`, ...
+By default a step starts when the previous one ends. The options of `canvas.timeline` are those of the
+whole timeline (`loop`, `alternate`, `playbackRate`, `id`, ...) and the Pixi'VN ticker options
+(`completeOnContinue`, `aliasToRemoveAfter`, ...); a step only takes its own timing.
+
+```ts
+const intro = canvas
+  .timeline({ loop: 1 })
+  .add("liam", { x: 600, duration: 0.8, ease: "inOutQuad" })
+  .add("liam", { angle: 15, duration: 0.8 }, "<<") // rotates while moving
+  .label("hit")
+  .add(["bird", "alien"], { alpha: 0, duration: 0.3 }, "hit+=0.2")
+  .play();
+```
+
+A timeline is saved, so it only holds plain data: there is no `call`, `sync`, `set` or callback, and
+no function-based value or `stagger`. Use the raw `createTimeline` (below) when you need them.
 
 Who advances the Anime.js engine is chosen with `Game.init`'s `animationDriver` option (`"pixi"`, the
 default, uses a PixiJS ticker). For UI that is _not_ part of the saved scene graph (e.g. a PixiJS UI
 overlay), import the raw `animate`/`createTimeline`/`timeline` from `@drincs/pixi-vn/animejs` instead
 — they skip the save-state bookkeeping, can use callbacks, and run on the same engine. They are
-wrappers around native Anime.js, so their times are in **milliseconds** with the default engine
-time unit. Native `animate(target, parameters)` puts animated properties and playback settings
-in the same object. Pixi'VN takes the keyframes and options as separate arguments, accepts
-registered canvas aliases, and tracks playback in saves and history. Use
-`animejs.sequence(steps, options)` from `@drincs/pixi-vn/animejs` for a tracked timeline with
-different aliases per step or named labels. Use `filters.animate` from `@drincs/pixi-vn/filters`
+wrappers around native Anime.js and, like any Anime.js code in the game, take times in **seconds**
+because Pixi'VN sets the engine time unit. `canvas.animate` and `canvas.timeline` take the same
+parameters as native Anime.js, but accept registered canvas aliases and track playback in saves and
+history. Use `filters.animate` from `@drincs/pixi-vn/filters`
 to animate filter properties in seconds. See [transitions-effects.md](transitions-effects.md)
 for complete examples and lifecycle handling.
 
-## Authoring with AnimatorKit Editor
+### Naming animations with `id`
 
-Run `npx @animatorkit/editor` in the project used to preview the animations. Use Anime.js 5 with
-ES modules and a local development server. Load the editor before creating native animations and
-give the editable calls unique literal `id` values. Save in the editor to update the native
-Anime.js source. Follow the [installation guide](https://animejs.com/documentation/editor/getting-started/installation)
-and [editor workflow](https://animejs.com/documentation/editor/getting-started/workflow).
-
-Run your conversion step on the saved parameters. The editor saves to source and its documented
-configuration does not expose a Save callback. A development script can read a saved authoring
-module or run from a file watcher after the save. Pixi'VN's conversion functions take plain data
-and return arguments for the tracked APIs. They do not read files or emit code.
+Give an `id` to every complex animation (a timeline, several properties or keyframes, a long or
+looping animation): it names the animation in the AnimatorKit editor and in the Anime.js engine, and
+it must be a unique literal string. Use `"{label id} - {what it does}"`, where the description is in
+English and has five words or fewer. In a timeline, give one to the timeline and one to each `add`:
 
 ```ts
-import { canvas, fromAnimeAnimation, fromAnimeSequence } from "@drincs/pixi-vn";
-import { animejs } from "@drincs/pixi-vn/animejs";
-
-const { keyframes, options } = fromAnimeAnimation({
-  id: "Hero entrance",
-  x: [0, 200],
-  duration: 800,
-  delay: 150,
-  ease: "outQuad",
-});
-canvas.animate("hero", keyframes, options); // duration: 0.8, delay: 0.15
-
-const sequence = fromAnimeSequence([
-  {
-    target: "hero",
-    parameters: { x: 200, duration: 800 },
-    position: 0,
-  },
-  { label: "reveal", position: 850 },
-  {
-    target: "companion",
-    parameters: { alpha: [0, 1], duration: 300 },
-    position: "reveal+=100",
-  },
-]);
-animejs.sequence(sequence.steps, sequence.options);
+// inside the label "intro"
+canvas
+  .timeline({ id: "intro - liam entrance", loop: 1 })
+  .add("liam", { id: "intro - liam slides in", x: 600, duration: 0.8 })
+  .add("liam", { id: "intro - liam turns", angle: 15, duration: 0.8 }, "<<")
+  .play();
 ```
 
-Provide Pixi'VN aliases for timeline targets. The converters drop the authoring `id` and convert
-timing fields, nested tween timing and timeline positions from milliseconds to seconds. Property
-values and unitless position multipliers stay as written. For a timeline whose steps all animate
-the same target set and have no labels, each converted animation step also maps to a
-`canvas.animate` segment as `[step.keyframes, { ...step.options, position: step.position }]`.
-Pass the converted timeline options as the third argument.
+Very simple animations (a single property, a quick fade) do not need one.
 
-Timeline input represents animation
-and label steps with timer playback options. Resolve timeline defaults into the child parameters
-before conversion. Native callbacks, function-based values such as stagger, and live objects
-like scroll observers require an explicit adaptation to the tracked API.
+## Authoring with AnimatorKit Editor
+
+The [AnimatorKit editor](https://animejs.com/documentation/editor/getting-started/installation) edits
+`canvas.animate` calls directly. Run `npx @animatorkit/editor` in the project (with Vite, add its plugin:
+`import editor from "@animatorkit/editor/vite"`), then give each call to tune a unique, literal `id`
+**in the same object** as the properties and the options:
+
+```ts
+canvas.animate("hero", { id: "intro - hero entrance", x: [0, 200], duration: 0.8, delay: 0.15, ease: "outQuad" });
+```
+
+The editor lists the animation, shows its times in seconds (the same engine unit as Pixi'VN), and its
+Save writes the edited values back into that object. Keep the editor
+in development only (see the [editor workflow](https://animejs.com/documentation/editor/getting-started/workflow)).
+
+A `canvas.timeline` is editable too: pass an `id` in the options of the timeline and in the object of
+each `add`. Save writes the edited values back into that object, and the edited `position` into the
+third argument of `add`:
+
+```ts
+canvas
+  .timeline({ id: "intro - hero entrance", loop: 1 })
+  .add("hero", { id: "intro - hero slides in", x: 600, duration: 0.8 })
+  .add("hero", { id: "intro - hero turns", angle: 45, duration: 0.8 }, "<<")
+  .play();
+```
 
 For official agent guidance, read `node_modules/@animatorkit/editor/docs/agents.md` in an editor
 project. See the [editor agent rules](https://animejs.com/documentation/editor/coding-agents/agents-md)

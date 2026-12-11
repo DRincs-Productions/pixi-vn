@@ -8,9 +8,10 @@ export {
     trackAnimation,
 } from "./driver";
 export type { DriverConfig, DriverMode } from "./driver";
-export { fromAnimeAnimation, fromAnimeSequence, type AnimeSequenceStep } from "./functions/from-anime";
 export type {
     AnimationOptions,
+    AnimationParameters,
+    CanvasTimelineStep,
     Keyframes,
     Segment,
     SegmentOptions,
@@ -19,6 +20,7 @@ export type {
     SequenceLabel,
     SequenceOptions,
     SequenceStep,
+    TimelineSegment,
     TimingOptions,
 } from "./interfaces/AnimationOptions";
 export { animate, createTimeline, timeline } from "./utils";

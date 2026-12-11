@@ -1,21 +1,11 @@
 import {
     animate,
     animejs,
-    fromAnimeAnimation,
-    fromAnimeSequence,
     getAnimejsDriver,
     setAnimejsDriver,
     timeline,
 } from "@drincs/pixi-vn/animejs";
-import {
-    animate as nativeAnimate,
-    createTimeline,
-    type AnimationParams,
-    type TargetsParam,
-    type TimelinePosition,
-} from "animejs";
-import type { AnimeSequenceStep } from "@drincs/pixi-vn/animejs";
-import { Assets, canvas, showImage } from "@drincs/pixi-vn/canvas";
+import { type AnimationControls, Assets, canvas, showImage } from "@drincs/pixi-vn/canvas";
 import { narration } from "@drincs/pixi-vn/narration";
 import { default as PIXI } from "@drincs/pixi-vn/pixi.js";
 import { registerTestLabel } from "./registry";
@@ -41,74 +31,16 @@ async function showTargets() {
     await showImage(b, undefined, { x: canvas.width * 0.7, y: canvas.height / 2, anchor: 0.5 });
 }
 
-// Keep the literal at the call so AnimatorKit can save its edits here.
-function editorAnimation<T>(target: TargetsParam, animate: (target: TargetsParam, params: AnimationParams) => T) {
-    return animate(target, {
-        id: "Playground triangle lift",
-        y: 180,
-        duration: 1200,
-        ease: "linear",
-        autoplay: false,
-    });
-}
-
-function editorSequence<T>(
-    first: T,
-    second: T,
-    tl: {
-        add(target: T, parameters: AnimationParams, position?: TimelinePosition): unknown;
-        label(label: string, position: TimelinePosition): unknown;
-    },
-) {
-    tl.add(first, { id: "Slide orange triangle", x: 360, duration: 600, ease: "linear" });
-    tl.label("spin", 600);
-    tl.add(first, { id: "Turn orange triangle", angle: 90, duration: 400 }, "spin");
-    tl.add(second, { id: "Turn green triangle", angle: -90, duration: 700 }, "spin+=100");
-}
-
 registerTestLabel(
-    "animejs-editor-conversion",
-    "Animejs: AnimatorKit preview and conversion",
+    "animejs-editor",
+    "Animejs: canvas.animate editable with the AnimatorKit editor",
     [
         async () => {
             await showTargets();
-            const preview = editorAnimation(canvas.find(a)!, nativeAnimate);
-            preview.play();
+            // The id in the same object as the properties and the options makes the call editable with AnimatorKit.
+            canvas.animate(a, { id: "Playground triangle lift", y: 180, duration: 1.2, ease: "linear" });
             narration.dialogue = {
-                text: "The orange triangle previews the native Anime.js animation. Continue to replay the same source through canvas.animate.",
-            };
-        },
-        async () => {
-            await showTargets();
-            const { keyframes, options } = editorAnimation(canvas.find(a)!, (_, parameters) =>
-                fromAnimeAnimation(parameters),
-            );
-            canvas.animate(a, keyframes, { ...options, autoplay: true });
-            narration.dialogue = {
-                text: `The orange triangle moves to y=${keyframes.y} in ${options.duration} s through canvas.animate. Continue to preview the native timeline.`,
-            };
-        },
-        async () => {
-            await showTargets();
-            const tl = createTimeline({ id: "Playground triangle sequence", autoplay: false });
-            editorSequence(canvas.find(a)!, canvas.find(b)!, tl);
-            tl.play();
-            narration.dialogue = {
-                text: "The native timeline moves the orange triangle and turns both triangles. Continue to replay the same source through animejs.sequence.",
-            };
-        },
-        async () => {
-            await showTargets();
-            const nativeSteps: AnimeSequenceStep[] = [];
-            editorSequence(a, b, {
-                add: (target, parameters, position) => nativeSteps.push({ target, parameters, position }),
-                label: (label, position) => nativeSteps.push({ label, position }),
-            });
-            const { steps, options } = fromAnimeSequence(nativeSteps);
-            animejs.sequence(steps, options);
-            const last = steps[steps.length - 1];
-            narration.dialogue = {
-                text: `The orange triangle moves right, then both triangles turn. The green triangle starts at ${last.position} and turns for ${"options" in last ? last.options?.duration : undefined} s.`,
+                text: "The orange triangle moves to y=180 in 1.2 s. With the AnimatorKit editor loaded, the animation is listed as 'Playground triangle lift' and its Save edits this call.",
             };
         },
     ],
@@ -128,15 +60,20 @@ registerTestLabel(
         () => {
             animejs.animate(
                 [a, b],
-                { y: canvas.height * 0.25, angle: 360, scaleX: 0.6 },
-                { duration: 1.5, ease: "outQuad" },
+                {
+                    y: canvas.height * 0.25,
+                    angle: 360,
+                    scaleX: 0.6,
+                    duration: 1.5,
+                    ease: "outQuad",
+                },
             );
             narration.dialogue = {
                 text: "Both triangles should move up, rotate once and shrink horizontally (scaleX is mapped to scale.x). Continue to run a spring on the first one.",
             };
         },
         () => {
-            animejs.animate(a, { x: canvas.width * 0.5 }, { spring: { bounce: 0.6 } });
+            animejs.animate(a, { x: canvas.width * 0.5, spring: { bounce: 0.6 } });
             narration.dialogue = {
                 text: "The first triangle should move to the center and overshoot a little before settling (spring ease; the duration is the one of the spring). Continue to loop the second one.",
             };
@@ -144,8 +81,13 @@ registerTestLabel(
         () => {
             animejs.animate(
                 b,
-                { alpha: [1, 0.2] },
-                { duration: 0.6, ease: "inOutSine", loop: true, alternate: true },
+                {
+                    alpha: [1, 0.2],
+                    duration: 0.6,
+                    ease: "inOutSine",
+                    loop: true,
+                    alternate: true,
+                },
             );
             narration.dialogue = {
                 text: "The second triangle should fade in and out forever (loop: true + alternate). Close this label to go back to the menu.",
@@ -194,9 +136,11 @@ registerTestLabel(
     CATEGORY,
 );
 
+let intro: AnimationControls | undefined;
+
 registerTestLabel(
     "animejs-canvas-animate-example",
-    "Animejs: canvas.animate (keyframes and sequence forms)",
+    "Animejs: canvas.animate, canvas.timeline and their controls",
     [
         async () => {
             await showTargets();
@@ -205,20 +149,40 @@ registerTestLabel(
             };
         },
         () => {
-            canvas.animate([a, b], { y: canvas.height * 0.3, alpha: 0.4 }, { duration: 1, ease: "outQuad" });
+            canvas.animate([a, b], { y: canvas.height * 0.3, alpha: 0.4, duration: 1, ease: "outQuad" });
             narration.dialogue = {
-                text: "Both triangles should rise and fade to 0.4 together. Continue to run the sequence form on the first triangle.",
+                text: "Both triangles should rise and fade to 0.4 together. Continue to play a canvas.timeline on both triangles.",
             };
         },
         () => {
-            canvas.animate(a, [
-                [{ x: canvas.width * 0.5 }, { duration: 0.6, ease: "inOutQuad" }],
-                [{ angle: 180 }, { duration: 0.6, ease: "linear", position: "<<" }],
-                [{ alpha: 1, scaleX: 1.5 }, { duration: 0.4 }],
-                [{ y: canvas.height * 0.5 }],
-            ]);
+            intro = canvas
+                .timeline({ loop: 3, alternate: true })
+                .add(a, { x: canvas.width * 0.5, duration: 0.6, ease: "inOutQuad" })
+                .add(a, { angle: 180, duration: 0.6, ease: "linear" }, "<<")
+                .label("hit")
+                .add(b, { alpha: 1, scaleX: 1.5, duration: 0.4 }, "hit+=0.2")
+                .add([a, b], { y: canvas.height * 0.5, duration: 1 })
+                .play();
             narration.dialogue = {
-                text: "Expected: the first triangle moves to the center while rotating 180° (same 0.6 s), then gets opaque and wider (0.4 s), then moves down to the middle (default 1 s). Close this label to go back to the menu.",
+                text: "Expected, back and forth 4 times: the first triangle moves to the center while rotating 180° (0.6 s); 0.2 s later the second gets opaque and wider (0.4 s); then both move down to the middle (1 s). Continue to pause it.",
+            };
+        },
+        () => {
+            intro?.pause();
+            narration.dialogue = {
+                text: `Paused through the controls returned by play() (paused: ${intro?.paused}, ticker id: ${intro?.id}). Both triangles should be still. Continue to resume.`,
+            };
+        },
+        () => {
+            intro?.resume();
+            narration.dialogue = {
+                text: `Resumed (paused: ${intro?.paused}). Continue to complete it.`,
+            };
+        },
+        async () => {
+            await intro?.complete();
+            narration.dialogue = {
+                text: "complete() jumped to the end of the timeline. Close this label to go back to the menu.",
             };
         },
     ],
@@ -244,16 +208,16 @@ registerTestLabel(
             const shrinkB = animate(spriteB.scale, {
                 x: 0.5,
                 y: 0.5,
-                duration: 800,
+                duration: 0.8,
                 ease: "inOutQuad",
                 autoplay: false,
             });
             timeline([
-                { targets: spriteA, parameters: { x: canvas.width * 0.5, duration: 800, ease: "inOutQuad" } },
+                { targets: spriteA, parameters: { x: canvas.width * 0.5, duration: 0.8, ease: "inOutQuad" } },
                 { label: "spin" },
                 {
                     targets: spriteA,
-                    parameters: { rotation: Math.PI * 2, duration: 800, ease: "linear" },
+                    parameters: { rotation: Math.PI * 2, duration: 0.8, ease: "linear" },
                     position: "spin",
                 },
                 { sync: shrinkB, position: "spin" },
@@ -262,8 +226,8 @@ registerTestLabel(
                         spriteB.tint = 0xff0000;
                     },
                 },
-                { timer: { duration: 500 } },
-                { targets: spriteA, parameters: { x: canvas.width * 0.3, duration: 800, ease: "inOutQuad" } },
+                { timer: { duration: 0.5 } },
+                { targets: spriteA, parameters: { x: canvas.width * 0.3, duration: 0.8, ease: "inOutQuad" } },
             ]);
             narration.dialogue = {
                 text: "Expected: A moves to the center, then A spins once while B shrinks to half, B turns red, a 0.5 s pause, A moves back left (about 2.9 s in all). Not saved by Pixi'VN. Close this label to go back to the menu.",
@@ -342,8 +306,11 @@ registerTestLabel(
             setAnimejsDriver({ mode: "pixi" });
             animejs.animate(
                 a,
-                { x: [canvas.width * 0.2, canvas.width * 0.8] },
-                { duration: 1.5, ease: "inOutQuad" },
+                {
+                    x: [canvas.width * 0.2, canvas.width * 0.8],
+                    duration: 1.5,
+                    ease: "inOutQuad",
+                },
             );
             narration.dialogue = {
                 text: "Mode 'pixi': one PixiJS ticker drives the engine. The first triangle moves left to right. Continue for the 'animejs' mode.",
@@ -353,8 +320,11 @@ registerTestLabel(
             setAnimejsDriver({ mode: "animejs" });
             animejs.animate(
                 a,
-                { x: [canvas.width * 0.8, canvas.width * 0.2] },
-                { duration: 1.5, ease: "inOutQuad" },
+                {
+                    x: [canvas.width * 0.8, canvas.width * 0.2],
+                    duration: 1.5,
+                    ease: "inOutQuad",
+                },
             );
             narration.dialogue = {
                 text: "Mode 'animejs': Anime.js's own loop drives the engine (it stops by itself when idle). The first triangle moves right to left. Continue for the 'pixi-auto' mode.",
@@ -364,8 +334,11 @@ registerTestLabel(
             setAnimejsDriver({ mode: "pixi-auto" });
             animejs.animate(
                 a,
-                { x: [canvas.width * 0.2, canvas.width * 0.8] },
-                { duration: 1.5, ease: "inOutQuad" },
+                {
+                    x: [canvas.width * 0.2, canvas.width * 0.8],
+                    duration: 1.5,
+                    ease: "inOutQuad",
+                },
             );
             const driver = getAnimejsDriver();
             narration.dialogue = {
@@ -375,7 +348,7 @@ registerTestLabel(
         () => {
             const sprite = canvas.find(b);
             if (sprite) {
-                animate(sprite, { rotation: Math.PI * 2, duration: 1500, ease: "linear" });
+                animate(sprite, { rotation: Math.PI * 2, duration: 1.5, ease: "linear" });
             }
             narration.dialogue = {
                 text: "A raw animate() (not saved by Pixi'VN) rotates the second triangle through the same driver. Close this label to go back to the menu; the driver is left in 'pixi-auto' mode.",

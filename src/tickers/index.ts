@@ -382,7 +382,13 @@ function resume(filters: { canvasAlias: string } | { id: string | string[] }): v
     }
 }
 
-function isPaused(_alias: string, _tickerId?: string): boolean {
+function isPaused(alias: string, tickerId?: string): boolean {
+    if (tickerId !== undefined) {
+        return TickersManagerStatic._currentTickers.get(tickerId)?.ticker.paused ?? false;
+    }
+    for (const { ticker } of TickersManagerStatic._currentTickers.values()) {
+        if (ticker.paused && ticker.canvasElementAliases.includes(alias)) return true;
+    }
     return false;
 }
 

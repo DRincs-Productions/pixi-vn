@@ -220,7 +220,7 @@ export default defineConfig({
 
 Dev-server endpoints (`GET /__pixi-vn/characters`, `/labels`, `/assets/manifest`,
 `/canvas-options`) are described in `SKILL.md`. The characters, labels and manifest endpoints are
-read-only (their `POST` variants were removed in v1.10.0): they serve what the options above provide.
+read-only: they serve what the options above provide.
 
 **Writing a plugin that integrates with it** (e.g. an ink compiler): the plugin exposes an `api` with
 `contentLoaded` (a promise resolved once content is loaded), `characters`, `onReload(cb)`,

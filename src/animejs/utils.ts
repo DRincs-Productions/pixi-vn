@@ -19,7 +19,7 @@ import type { TimelineStep } from "./types/TimelineStep";
  * `animejs.animate` for animations that belong to the game state. The animation is returned as Anime.js creates it,
  * with all its controls and callbacks.
  * @param targets The object(s) to animate: PixiJS components, plain objects, ...
- * @param parameters The Anime.js animation parameters (times in milliseconds, as in Anime.js: unlike the tracked Pixi'VN animations, which take seconds).
+ * @param parameters The Anime.js animation parameters (times in seconds: Pixi'VN sets the Anime.js engine to seconds).
  */
 export function animate(targets: TargetsParam, parameters: AnimationParams): JSAnimation {
     return trackAnimation(animeAnimate(targets, parameters), parameters.autoplay !== false);
@@ -29,7 +29,7 @@ export function animate(targets: TargetsParam, parameters: AnimationParams): JSA
  * Creates an [Anime.js timeline](https://animejs.com/documentation/timeline) driven by the engine driver of Pixi'VN
  * (see `setAnimejsDriver`). Unlike the sequences of `animejs.sequence`, it can contain callbacks (`call`), and it is
  * **not** saved by Pixi'VN.
- * @param parameters The Anime.js timeline parameters (times in milliseconds, as in Anime.js: unlike the tracked Pixi'VN animations, which take seconds).
+ * @param parameters The Anime.js timeline parameters (times in seconds: Pixi'VN sets the Anime.js engine to seconds).
  */
 export function createTimeline(parameters?: TimelineParams): Timeline {
     return trackAnimation(animeCreateTimeline(parameters), parameters?.autoplay !== false);
@@ -40,13 +40,13 @@ export function createTimeline(parameters?: TimelineParams): Timeline {
  * `label` and `sync` on `createTimeline`. Like `createTimeline`, it is driven by the engine driver of Pixi'VN and it is
  * **not** saved (steps can contain functions): use `animejs.sequence` for timelines that belong to the game state.
  * @param steps The steps of the timeline (see `TimelineStep`).
- * @param options The Anime.js timeline parameters (times in milliseconds, as in Anime.js: unlike the tracked Pixi'VN animations, which take seconds).
+ * @param options The Anime.js timeline parameters (times in seconds: Pixi'VN sets the Anime.js engine to seconds).
  * @throws {PixiError} when a step has none of the keys `targets`, `timer`, `call`, `label` or `sync`.
  * @example
  * timeline([
- *     { targets: sprite, parameters: { x: 300, duration: 800 } },
+ *     { targets: sprite, parameters: { x: 300, duration: 0.8 } },
  *     { label: "fade" },
- *     { targets: text, parameters: { alpha: 0, duration: 400 }, position: "fade" },
+ *     { targets: text, parameters: { alpha: 0, duration: 0.4 }, position: "fade" },
  *     { call: () => console.log("done") },
  * ], { loop: 2 });
  */

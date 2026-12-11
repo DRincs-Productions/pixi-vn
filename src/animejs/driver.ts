@@ -41,6 +41,11 @@ export interface DriverConfig {
     pauseOnDocumentHidden?: boolean;
 }
 
+// Every time in Pixi'VN is in seconds, so the Anime.js engine (one per page) works in seconds too: durations, delays,
+// timeline positions, `currentTime`, springs. This also applies to the raw `animate`/`createTimeline`/`timeline`
+// re-exported by this module and to any Anime.js code of the game. Do not set it back to "ms".
+engine.timeUnit = "s";
+
 let config: DriverConfig = {};
 let driverTicker: PixiTicker | undefined;
 let applied = false;

@@ -1,3 +1,4 @@
+import { animateCall } from "./helpers/animate-call";
 import { default as PIXI } from "@drincs/pixi-vn/pixi.js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
@@ -7,7 +8,7 @@ import {
     shockwaveTravel,
     zoomBlurPadding,
 } from "@tickers/utility/filter-effect-utility";
-import { canvas, transitions, type CanvasBaseInterface } from "../src/canvas";
+import { canvas, effects, transitions, type CanvasBaseInterface } from "../src/canvas";
 import { filters } from "../src/filters";
 import { splitTimedKeyframes } from "./helpers/timed-keyframes";
 import {
@@ -42,7 +43,7 @@ function spyOnTransition(existing?: CanvasBaseInterface<any>) {
     vi.spyOn(canvas, "add").mockImplementation(() => undefined as any);
     vi.spyOn(canvas, "editAlias").mockImplementation(() => undefined as any);
     vi.spyOn(canvas, "copyCanvasElementProperty").mockImplementation(() => undefined as any);
-    const animate = vi.spyOn(canvas, "animate").mockReturnValue("canvas-ticker");
+    const animate = vi.spyOn(canvas, "animate").mockReturnValue({ id: "canvas-ticker" } as any);
     const animateFilter = vi.spyOn(filters, "animate").mockReturnValue("filter-ticker");
     return { animate, animateFilter };
 }
@@ -200,7 +201,7 @@ describe.each(outTransitions)("%s", (_name, run) => {
         const { animate, animateFilter } = spyOnTransition(target);
         expect(run()).toBeDefined();
         const removals = [
-            ...animate.mock.calls.map((c) => (c[2] as any)?.aliasToRemoveAfter),
+            ...animate.mock.calls.map((c) => animateCall(c).options.aliasToRemoveAfter),
             ...filterCalls(animateFilter).map((c) => c[3].aliasToRemoveAfter),
         ].filter((r): r is string[] => Array.isArray(r) && r.includes("alias"));
         expect(removals).toHaveLength(1);
@@ -322,7 +323,7 @@ describe("tvIn/tvOut", () => {
 
         transitions.tvOut("alias", { lineThickness: 0.1, brightness: 2 });
 
-        const [, keyframes, options] = animate.mock.calls[0] as [string, any, any];
+        const { keyframes, options } = animateCall(animate.mock.calls[0]);
         const scaleX = splitTimedKeyframes(keyframes.scaleX);
         expect(scaleX.values).toEqual([2, 2, 0]);
         expectCloseArray(splitTimedKeyframes(keyframes.scaleY).values, [3, 0.3, 0.3]);
@@ -340,7 +341,7 @@ describe("tvIn/tvOut", () => {
 
         await transitions.tvIn("alias", target, { lineThickness: 0.1, scanlines: false });
 
-        const [, keyframes] = animate.mock.calls[0] as [string, any, any];
+        const { keyframes } = animateCall(animate.mock.calls[0]);
         expect(splitTimedKeyframes(keyframes.scaleX).values).toEqual([0, 2, 2]);
         expectCloseArray(splitTimedKeyframes(keyframes.scaleY).values, [0.3, 0.3, 3]);
         expect(target.scale.x).toBe(0);
@@ -402,5 +403,54 @@ describe("motionBlur on move/push", () => {
         const { animateFilter } = spyOnTransition(createSprite());
         expect(transitions.moveOut("alias", { direction: "right" })).toEqual(["canvas-ticker"]);
         expect(animateFilter).not.toHaveBeenCalled();
+    });
+});
+
+describe("the id option: the main animation keeps it, the others get a derived one", () => {
+    const id = "intro - test - owl";
+    const idsOf = (spy: ReturnType<typeof spyOnTransition>["animateFilter"]) =>
+        filterCalls(spy).map((call) => call[3].id);
+
+    test.each([
+        ["glitchIn", () => transitions.glitchIn({ alias: "alias", component: createSprite() }, { id }), [id, `${id} (rgb split)`]],
+        ["blurIn", () => transitions.blurIn({ alias: "alias", component: createSprite() }, { id }), [id]],
+        ["pixelateIn", () => transitions.pixelateIn({ alias: "alias", component: createSprite() }, { id }), [id]],
+        ["wipeIn", () => transitions.wipeIn({ alias: "alias", component: createSprite() }, { id }), [id]],
+        ["irisIn", () => transitions.irisIn({ alias: "alias", component: createSprite() }, { id }), [id]],
+        ["flashIn", () => transitions.flashIn({ alias: "alias", component: createSprite() }, { id }), [id]],
+        ["tvIn", () => transitions.tvIn({ alias: "alias", component: createSprite() }, { id }), [`${id} (glow)`, `${id} (scanlines)`]],
+    ] as const)("%s", async (_name, run, expected) => {
+        const { animateFilter } = spyOnTransition(undefined);
+        await run();
+        expect(idsOf(animateFilter)).toEqual(expected);
+    });
+
+    test.each([
+        ["glitchOut", () => transitions.glitchOut("alias", { id }), [id, `${id} (rgb split)`]],
+        ["wipeOut", () => transitions.wipeOut("alias", { id }), [id]],
+        ["blurOut", () => transitions.blurOut("alias", { id }), [id]],
+    ] as const)("%s", async (_name, run, expected) => {
+        const { animateFilter } = spyOnTransition(createSprite());
+        await run();
+        expect(idsOf(animateFilter)).toEqual(expected);
+    });
+
+    test("tvIn: the scale animation is the main one", async () => {
+        const { animate } = spyOnTransition(undefined);
+        await transitions.tvIn({ alias: "alias", component: createSprite() }, { id });
+        expect(animate.mock.calls.map((call) => animateCall(call).options.id)).toContain(id);
+    });
+
+    test("glitchEffect", async () => {
+        const { animateFilter } = spyOnTransition(createSprite());
+        await effects.glitchEffect("alias", { id });
+        expect(idsOf(animateFilter)).toEqual([id, `${id} (rgb split)`]);
+    });
+
+    test("without an id, no animation gets one", async () => {
+        const { animate, animateFilter } = spyOnTransition(undefined);
+        await transitions.glitchIn({ alias: "alias", component: createSprite() }, { duration: 1 });
+        expect(idsOf(animateFilter)).toEqual([undefined, undefined]);
+        expect(animate.mock.calls.map((call) => animateCall(call).options.id)).toEqual([undefined]);
     });
 });

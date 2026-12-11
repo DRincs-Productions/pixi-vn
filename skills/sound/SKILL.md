@@ -153,7 +153,7 @@ if (instance) {
 sound.volumeAll = 0.7;
 ```
 
-Muting works the same way at every level: `sound.muteAll()` / `sound.unmuteAll()` / `sound.toggleMuteAll()`, `channel.muted = true`, and `instance.mute = true` (the old `MediaInterface.muted` alias was removed in v1.10.0).
+Muting works the same way at every level: `sound.muteAll()` / `sound.unmuteAll()` / `sound.toggleMuteAll()`, `channel.muted = true`, and `instance.mute = true`.
 
 ## Stopping sounds
 

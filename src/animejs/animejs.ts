@@ -6,14 +6,17 @@ import { createExportableElement } from "../utils/export-utility";
 import { logger } from "../utils/log-utility";
 import AnimejsTicker from "./components/AnimejsTicker";
 import { ensureAnimejsDriver } from "./driver";
-import type {
-    AnimationOptions,
-    Keyframes,
-    SequenceAnimation,
-    Segment,
-    SegmentWithOptions,
-    SequenceOptions,
-    SequenceStep,
+import {
+    type AnimationOptions,
+    type AnimationParameters,
+    type CanvasTimelineStep,
+    type Keyframes,
+    type Segment,
+    type SegmentWithOptions,
+    type SequenceAnimation,
+    type SequenceOptions,
+    type SequenceStep,
+    splitAnimationParameters,
 } from "./interfaces/AnimationOptions";
 
 type ElementRef = CanvasBaseInterface<any> | string;
@@ -28,6 +31,41 @@ function exportable<T>(value: T, name: string, fn: string): T {
         logger.error(`${fn} ${name} cannot contain functions or classes`);
         throw e;
     }
+}
+
+let deprecationWarned = false;
+function warnDeprecatedOptions() {
+    if (!deprecationWarned) {
+        deprecationWarned = true;
+        logger.warn(
+            "canvas.animate(elements, keyframes, options) is deprecated: put the options in the same object as the properties, canvas.animate(elements, { x: 100, duration: 1 }).",
+        );
+    }
+}
+
+let sequenceDeprecationWarned = false;
+function warnDeprecatedSequence() {
+    if (!sequenceDeprecationWarned) {
+        sequenceDeprecationWarned = true;
+        logger.warn(
+            "canvas.animate(elements, [[keyframes, options], ...]) is deprecated: use canvas.timeline().add(elements, { x: 100, duration: 1 }, position).play().",
+        );
+    }
+}
+
+/**
+ * The deprecated `(keyframes, options)` form does not support `id`: with it, a tool such as the Anime.js editor would
+ * save the edited options in the keyframes, where they have no effect.
+ */
+function withoutId<T>(keyframes: Keyframes<T>, options: AnimationOptions) {
+    const { id: keyframesId, ...otherKeyframes } = keyframes;
+    const { id: optionsId, ...otherOptions } = options;
+    if (keyframesId !== undefined || optionsId !== undefined) {
+        logger.warn(
+            "canvas.animate: `id` is ignored in the deprecated (elements, keyframes, options) form. Put the properties and the options in the same object to use it.",
+        );
+    }
+    return { keyframes: otherKeyframes as Keyframes<T>, options: otherOptions };
 }
 
 function addTicker(
@@ -52,24 +90,26 @@ function addTicker(
  */
 namespace animejs {
     /**
-     * Animates properties of canvas elements.
+     * Animates properties of canvas elements, in the style of Anime.js: the properties to animate and the options
+     * (times in seconds, ease, loop, Pixi'VN ticker options, ...) in the same object.
      * @param elements The canvas element(s), or their alias(es), to animate.
-     * @param keyframes The properties to animate.
-     * @param options The animation options (times are in seconds).
+     * @param parameters The properties to animate and the options (see {@link AnimationParameters}).
      * @param priority The update priority of the ticker.
      * @returns The id of the ticker, or `undefined` if the ticker was not added.
-     * @throws {PixiError} when `keyframes` or `options` contain functions or class instances.
+     * @throws {PixiError} when `parameters` contain functions or class instances.
+     * @example
+     * animejs.animate("alien", { x: 300, alpha: [0, 1], duration: 1, ease: "outQuad" });
      */
     export function animate<T extends CanvasBaseInterface<any>>(
         elements: T | string | (T | string)[],
-        keyframes: Keyframes<T>,
-        options?: AnimationOptions,
+        parameters: AnimationParameters<T>,
         priority?: UPDATE_PRIORITY,
     ): string | undefined;
     /**
      * Animates a canvas element with a sequence of segments, played one after the other on a timeline (unless a
      * segment sets its own `position`). It is a shorthand for {@link sequence} where every step animates the same
      * element(s).
+     * @deprecated Use `canvas.timeline(options).add(elements, { ...keyframes, ...timing }, position).play()`.
      * @param elements The canvas element(s), or their alias(es), to animate.
      * @param sequence The segments: `[keyframes]` or `[keyframes, { duration, ease, position, ... }]`.
      * @param options The options of the whole timeline (times are in seconds).
@@ -88,23 +128,50 @@ namespace animejs {
         options?: SequenceOptions,
         priority?: UPDATE_PRIORITY,
     ): string | undefined;
+    /**
+     * Animates properties of canvas elements.
+     * @deprecated Put the options in the same object as the properties:
+     * `animate(elements, { ...keyframes, ...options }, priority)`. This form does not support `id`: it is ignored.
+     * @param elements The canvas element(s), or their alias(es), to animate.
+     * @param keyframes The properties to animate.
+     * @param options The animation options (times are in seconds).
+     * @param priority The update priority of the ticker.
+     * @returns The id of the ticker, or `undefined` if the ticker was not added.
+     * @throws {PixiError} when `keyframes` or `options` contain functions or class instances.
+     */
     export function animate<T extends CanvasBaseInterface<any>>(
         elements: T | string | (T | string)[],
-        keyframes: Keyframes<T> | (Segment<T> | SegmentWithOptions<T>)[],
-        options?: AnimationOptions | SequenceOptions,
+        keyframes: Keyframes<T>,
+        options: Omit<AnimationOptions, "id"> | undefined,
+        priority?: UPDATE_PRIORITY,
+    ): string | undefined;
+    export function animate<T extends CanvasBaseInterface<any>>(
+        elements: T | string | (T | string)[],
+        parameters: AnimationParameters<T> | (Segment<T> | SegmentWithOptions<T>)[],
+        optionsOrPriority?: AnimationOptions | SequenceOptions | UPDATE_PRIORITY,
         priority?: UPDATE_PRIORITY,
     ): string | undefined {
         const aliases = (Array.isArray(elements) ? elements : [elements]).map(aliasOf);
-        if (Array.isArray(keyframes)) {
+        if (Array.isArray(parameters)) {
+            warnDeprecatedSequence();
             const target = aliases.length === 1 ? aliases[0] : aliases;
-            const steps = keyframes.map(([segment, segmentOptions]): SequenceAnimation => {
+            const steps = parameters.map(([segment, segmentOptions]): SequenceAnimation => {
                 const { position, ...timing } = segmentOptions ?? {};
                 return { target, keyframes: segment, options: timing, position };
             });
-            return sequence(steps, options as SequenceOptions, priority);
+            return sequence(steps, optionsOrPriority as SequenceOptions, priority);
+        }
+        let keyframes: Keyframes<T>;
+        let options: AnimationOptions;
+        if (typeof optionsOrPriority === "object") {
+            warnDeprecatedOptions();
+            ({ keyframes, options } = withoutId(parameters, optionsOrPriority as AnimationOptions));
+        } else {
+            ({ keyframes, options } = splitAnimationParameters(parameters));
+            priority = optionsOrPriority ?? priority;
         }
         keyframes = exportable(keyframes, "keyframes", "animejs.animate");
-        options = exportable(options, "options", "animejs.animate") as AnimationOptions;
+        options = exportable(options, "options", "animejs.animate");
         const ticker = new AnimejsTicker(
             { keyframes, options },
             { priority, canvasElementAliases: aliases },
@@ -146,6 +213,32 @@ namespace animejs {
             { priority, canvasElementAliases: aliases },
         );
         return addTicker(aliases, ticker, options?.completeOnContinue);
+    }
+
+    /**
+     * Plays the steps built by `canvas.timeline(...)`: like {@link sequence}, but every animation step has its
+     * properties and its timing in the same object.
+     * @param steps The steps of the timeline.
+     * @param options The options of the whole timeline (times are in seconds).
+     * @param priority The update priority of the ticker.
+     * @returns The id of the ticker, or `undefined` if the ticker was not added.
+     * @throws {PixiError} when `steps` or `options` contain functions or class instances.
+     */
+    export function playTimeline(
+        steps: CanvasTimelineStep[],
+        options?: SequenceOptions,
+        priority?: UPDATE_PRIORITY,
+    ): string | undefined {
+        return sequence(
+            steps.map((step): SequenceStep => {
+                if ("label" in step) return step;
+                const { target, parameters, position } = step;
+                const { keyframes, options } = splitAnimationParameters(parameters);
+                return { target, keyframes, options, position };
+            }),
+            options,
+            priority,
+        );
     }
 
     /**

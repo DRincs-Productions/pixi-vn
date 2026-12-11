@@ -16,8 +16,6 @@ Ticker management lives on its own `tickers` object, imported from `@drincs/pixi
 import { tickers } from "@drincs/pixi-vn";
 ```
 
-The old `canvas.tickers` alias was removed in v1.10.0 — use `tickers` (see `pixi-vn-migration`).
-
 ## Registering a ticker
 
 For continuous/looping effects (e.g. a custom rotation), register a `Ticker` class and attach it
@@ -29,29 +27,31 @@ tickers.add("alien", new RotateTicker({ speed: 0.2 }));
 
 ## Sequencing animations
 
-`tickers.addSequence` was removed in v1.10.0 (sequences saved by older versions are still restored).
 To play animations one after another:
 
-- **Animating properties** (position, alpha, scale, rotation, ...): pass a sequence of segments to
-  `canvas.animate` (or `filters.animate` for filter properties) — it is saved and restored like any
-  other animation:
+- **Animating properties** (position, alpha, scale, rotation, ...): use `canvas.timeline` — it is
+  saved and restored like any other animation (see [animations.md](animations.md)):
 
   ```ts
-  canvas.animate("alien", [
-    [{ angle: 360 }, { duration: 2 }],
-    [{ angle: 0 }, { duration: 2 }],
-  ]);
+  canvas
+    .timeline()
+    .add("alien", { angle: 360, duration: 2 })
+    .add("alien", { angle: 0, duration: 2 })
+    .play();
   ```
 
 - **Custom `Ticker` classes**: there is no built-in way to chain them. Either write one custom
   ticker whose `fn` handles every phase (keep the phase state in its `args`, which is what gets
   saved), or add the next ticker from your own step code (e.g. in the next narration step).
-  `canvas.animate` sequences only accept keyframes, not `Ticker` instances.
+  `canvas.timeline` steps only accept properties to animate, not `Ticker` instances.
 
 ## Pausing, resuming, removing, and completion
 
 Use `tickers.pause(...)` / `tickers.resume(...)` to pause/resume by canvas alias or ticker id, and
-`tickers.remove(id)` / `tickers.removeAll()` to stop them. If a goal-directed ticker (e.g. a
+`tickers.remove(id)` / `tickers.removeAll()` to stop them. `tickers.isPaused(alias, id?)` tells whether a
+ticker (or, without `id`, any ticker of the alias) is paused. For an animation, the controls returned by
+`canvas.animate` and `canvas.timeline(...).play()` do the same by id: `pause()`, `resume()`,
+`complete()`, `remove()`, `paused`. If a goal-directed ticker (e.g. a
 custom `TickerBase` subclass that moves a component to a destination) must finish before the current step ends — rather than being
 interrupted by the player advancing — call `tickers.completeOnStepEnd({ id })`; this is distinct
 from the `completeOnContinue` transition prop covered in `SKILL.md`.

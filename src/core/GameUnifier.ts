@@ -140,6 +140,16 @@ export default class GameUnifier {
             priority?: UPDATE_PRIORITY,
         ) => string | undefined;
         /**
+         * This function is called to play a timeline of animations on canvas components
+         * (`canvas.timeline(...).play()`).
+         * @param steps - The steps of the timeline (plain data: `{ target, parameters, position }` or
+         * `{ label, position }`).
+         * @param options - The options of the whole timeline.
+         * @param priority - The priority of the ticker. @default UPDATE_PRIORITY.NORMAL
+         * @returns The id of the ticker.
+         */
+        timeline?: (steps: any[], options?: any, priority?: UPDATE_PRIORITY) => string | undefined;
+        /**
          * This function is called to animate either a `Filter`'s own properties, or a plain numeric
          * "progress" value with no live target (as opposed to {@link animate}, which animates a canvas
          * element's properties). The latter is the generic mechanism behind the mask-based transitions
@@ -202,6 +212,7 @@ export default class GameUnifier {
         GameUnifier._getCharacter = options.getCharacter;
         GameUnifier._animate = options.animate;
         GameUnifier._animateFilter = options.animateFilter;
+        if (options.timeline) GameUnifier._timeline = options.timeline;
         GameUnifier._removeCanvasComponent = options.removeCanvasComponent;
         GameUnifier._canvasComponentExists = options.canvasComponentExists;
     }
@@ -581,6 +592,24 @@ export default class GameUnifier {
      */
     static get animate() {
         return GameUnifier._animate;
+    }
+    private static _timeline: (
+        steps: any[],
+        options?: any,
+        priority?: UPDATE_PRIORITY,
+    ) => string | undefined = () => {
+        logger.error("Method not implemented, you should initialize the Game: Game.init()");
+        throw new PixiError(
+            "not_implemented",
+            "Method not implemented, you should initialize the Game: Game.init()",
+        );
+    };
+    /**
+     * This function is called to play a timeline of animations on canvas components.
+     * @returns The id of the ticker.
+     */
+    static get timeline() {
+        return GameUnifier._timeline;
     }
     private static _animateFilter: (
         components: string | string[],

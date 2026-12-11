@@ -159,6 +159,13 @@ Follow this workflow:
    Direct Claude to fix failures, review the fixes, and rerun the affected checks. Report the final
    changes, verification results, and any remaining limitations to the user.
 
+## 6. Skills describe only the current API
+
+Skills tell agents how to use the library **now**. Outside `skills/migration/`, never mention deprecated
+or removed functions, overloads, options or aliases, not even to say they are deprecated: document only
+the current form. Changes between versions (what was deprecated or removed, and how to move to the
+replacement) belong only in the migration skill (`skills/migration/`).
+
 ## Related docs
 
 - `CONTRIBUTING.md` — project folder structure, issue/PR process.

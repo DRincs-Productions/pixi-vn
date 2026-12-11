@@ -25,7 +25,8 @@ export function timedKeyframes(
     for (const [property, values] of Object.entries(keyframes)) {
         const tweens: TimedKeyframe[] = values.map((to, index) => ({
             to,
-            duration: ((times[index] ?? 1) - (index === 0 ? 0 : (times[index - 1] ?? 1))) * duration,
+            duration:
+                ((times[index] ?? 1) - (index === 0 ? 0 : (times[index - 1] ?? 1))) * duration,
         }));
         // A zero-length first tween is not rendered by Anime.js before the next one starts: the value at offset 0
         // becomes the `from` of the next tween instead.
@@ -37,4 +38,35 @@ export function timedKeyframes(
         }
     }
     return result;
+}
+
+/**
+ * Turns the values an effect computed from the current value of a property (`from`) into Anime.js relative values,
+ * each one relative to the previous: `"+=10"`, `"-=20"`, ... (or `"*=1.2"`, ... with `operator: "*"`, for a scale).
+ * The animation then starts from whatever value the property has, and a keyframe the Anime.js editor writes back
+ * into the code leaves the others relative, so they still follow the element.
+ * @param from The value the property has when the effect starts.
+ * @param values The absolute values of the keyframes. The first is where the animation starts.
+ * @param operator `"+"` to add the difference, `"*"` to multiply by the ratio. With `"*"`, a value of `0` makes every
+ * keyframe absolute, since a ratio from it does not exist.
+ */
+export function relativeKeyframes(
+    from: number,
+    values: number[],
+    operator: "+" | "*" = "+",
+): (number | string)[] {
+    // 15 significant digits: drops the binary noise (0.30000000000000004) without losing precision.
+    const round = (value: number) => Number(value.toPrecision(15));
+    if (operator === "*") {
+        if (from === 0 || values.includes(0)) {
+            return values;
+        }
+        return values.map(
+            (value, index) => `*=${round(value / (index === 0 ? from : values[index - 1]))}`,
+        );
+    }
+    return values.map((value, index) => {
+        const delta = round(value - (index === 0 ? from : values[index - 1]));
+        return delta < 0 ? `-=${-delta}` : `+=${delta}`;
+    });
 }

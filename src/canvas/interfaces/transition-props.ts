@@ -1,6 +1,45 @@
 import type { ColorType } from "@canvas/types/ColorType";
+import type { ImageContainerOptions, ImageSpriteOptions } from "@canvas/interfaces/canvas-options";
+import type { CanvasBaseInterface } from "@canvas/interfaces/CanvasBaseInterface";
 import type { AnimationOptions } from "@drincs/pixi-vn/animejs";
 import type { PointData } from "@drincs/pixi-vn/pixi.js";
+
+/**
+ * What an entrance transition (`moveIn`, `showWithDissolve`, ...) shows: an asset alias or URL (a video URL
+ * adds a `VideoSprite`), several of them (an `ImageContainer`), an asset with its options, or an existing
+ * canvas element.
+ */
+export type TransitionComponent =
+    | CanvasBaseInterface<any>
+    | string
+    | string[]
+    | {
+          value: string;
+          options: ImageSpriteOptions;
+      }
+    | {
+          value: string[];
+          options: ImageContainerOptions;
+      };
+
+/**
+ * The first argument of an entrance transition: the alias of the canvas element, which is also the asset
+ * to show, or `{ alias, component }` to show a different asset (or an existing canvas element) under that
+ * alias.
+ * @example
+ * ```ts
+ * transitions.moveIn("liam", { duration: 0.5 });
+ * transitions.moveIn({ alias: "liam", component: "liam-smile" }, { duration: 0.5 });
+ * ```
+ */
+export type TransitionTarget =
+    | string
+    | {
+          /** The unique alias of the canvas element. */
+          alias: string;
+          /** What to show under `alias`. Without it, `alias` is used as the asset alias or URL. */
+          component?: TransitionComponent;
+      };
 
 export interface BaseTransitionProps {
     /**

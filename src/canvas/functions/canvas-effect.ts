@@ -4,6 +4,7 @@ import {
     zoomBlurPadding,
 } from "@tickers/utility/filter-effect-utility";
 import { addMotionFilterEffect, componentFilterCenter } from "@canvas/functions/filter-utility";
+import { relativeKeyframes } from "@canvas/functions/keyframe-utility";
 import { canvas } from "@canvas/index";
 import type {
     BlurPulseEffectProps,
@@ -158,10 +159,18 @@ export namespace effects {
         let id: string | undefined;
         if (shakeType === "horizontal") {
             array.push(position.x);
-            id = canvas.animate(alias, { x: array }, rest, priority);
+            id = canvas.animate(
+                alias,
+                { x: relativeKeyframes(position.x, array), ...rest },
+                priority,
+            )?.id;
         } else {
             array.push(position.y);
-            id = canvas.animate(alias, { y: array }, rest, priority);
+            id = canvas.animate(
+                alias,
+                { y: relativeKeyframes(position.y, array), ...rest },
+                priority,
+            )?.id;
         }
         if (id) {
             return [id];
@@ -196,7 +205,11 @@ export namespace effects {
             array.push(restValue + sign * peak, restValue);
             peak *= decay;
         }
-        const id = canvas.animate(alias, { [axis]: array }, rest, priority);
+        const id = canvas.animate(
+            alias,
+            { [axis]: relativeKeyframes(restValue, array), ...rest },
+            priority,
+        )?.id;
         if (id) {
             return [id];
         }
@@ -231,7 +244,15 @@ export namespace effects {
             arrayY.push(restScaleY * (1 + bump), restScaleY);
             bump *= decay;
         }
-        const id = canvas.animate(alias, { scaleX: arrayX, scaleY: arrayY }, rest, priority);
+        const id = canvas.animate(
+            alias,
+            {
+                scaleX: relativeKeyframes(restScaleX, arrayX, "*"),
+                scaleY: relativeKeyframes(restScaleY, arrayY, "*"),
+                ...rest,
+            },
+            priority,
+        )?.id;
         if (id) {
             return [id];
         }
@@ -271,7 +292,11 @@ export namespace effects {
             array.push(restValue + sign * peak, restValue);
             peak *= decay;
         }
-        const id = canvas.animate(alias, { [axis]: array }, rest, priority);
+        const id = canvas.animate(
+            alias,
+            { [axis]: relativeKeyframes(restValue, array), ...rest },
+            priority,
+        )?.id;
         if (id) {
             return [id];
         }
@@ -301,7 +326,11 @@ export namespace effects {
         const array = buildDecayingOscillation(peakRad, decay, repetitions).map(
             (v) => restRotation + v,
         );
-        const id = canvas.animate(alias, { rotation: array }, rest, priority);
+        const id = canvas.animate(
+            alias,
+            { rotation: relativeKeyframes(restRotation, array), ...rest },
+            priority,
+        )?.id;
         if (id) {
             return [id];
         }
@@ -337,7 +366,11 @@ export namespace effects {
         const array = buildDecayingOscillation(distance, decay, repetitions).map(
             (v) => restValue + v,
         );
-        const id = canvas.animate(alias, { [prop]: array }, rest, priority);
+        const id = canvas.animate(
+            alias,
+            { [prop]: relativeKeyframes(restValue, array), ...rest },
+            priority,
+        )?.id;
         if (id) {
             return [id];
         }
@@ -383,10 +416,14 @@ export namespace effects {
         );
         const id = canvas.animate(
             alias,
-            { [prop]: positionArray, rotation: rotationArray },
-            { ease, ...rest },
+            {
+                [prop]: relativeKeyframes(restValue, positionArray),
+                rotation: relativeKeyframes(restRotation, rotationArray),
+                ease,
+                ...rest,
+            },
             priority,
-        );
+        )?.id;
         if (id) {
             return [id];
         }
@@ -425,10 +462,21 @@ export namespace effects {
             ];
             id = canvas.animate(
                 alias,
-                { scaleX: buildArray(component.scale.x), scaleY: buildArray(component.scale.y) },
-                rest,
+                {
+                    scaleX: relativeKeyframes(
+                        component.scale.x,
+                        buildArray(component.scale.x),
+                        "*",
+                    ),
+                    scaleY: relativeKeyframes(
+                        component.scale.y,
+                        buildArray(component.scale.y),
+                        "*",
+                    ),
+                    ...rest,
+                },
                 priority,
-            );
+            )?.id;
         } else {
             const rest0 =
                 mode === "rotation"
@@ -438,7 +486,11 @@ export namespace effects {
                       : component.position.y;
             const peak = mode === "rotation" ? (strength * Math.PI) / 180 : strength;
             const array = [rest0, rest0 + peak, rest0 - peak * overshoot, rest0];
-            id = canvas.animate(alias, { [mode]: array }, rest, priority);
+            id = canvas.animate(
+                alias,
+                { [mode]: relativeKeyframes(rest0, array), ...rest },
+                priority,
+            )?.id;
         }
         if (id) {
             return [id];
@@ -511,7 +563,8 @@ export namespace effects {
                 component,
                 split,
                 { redX: envelope, blueX: envelope.map((v) => -v) },
-                { ease, ...rest },
+                // A different id: the Anime.js editor rejects animations that share one.
+                { ease, ...rest, id: rest.id === undefined ? undefined : `${rest.id} (rgb split)` },
                 priority,
             );
             splitId && ids.push(splitId);

@@ -20,7 +20,7 @@ import type {
  * - `{ sync }`: an existing animation, timer or timeline played inside this one (`timeline.sync(sync, position)`).
  *
  * `position` follows the [Anime.js time position](https://animejs.com/documentation/timeline/time-position) syntax:
- * a number (milliseconds from the start), `"+=500"`, `"-=500"`, `"<"` (end of the previous step), `"<<"` (start of
+ * a number (seconds from the start), `"+=0.5"`, `"-=0.5"`, `"<"` (end of the previous step), `"<<"` (start of
  * the previous step), a label, ... By default a step starts when the previous one ends.
  */
 export type TimelineStep =

@@ -110,9 +110,9 @@ export default interface TickersInterface {
     ): void;
     /**
      * Check if a ticker is paused.
-     * @param alias The alias of the canvas element that will use the ticker.
-     * @param tickerId The ticker that will be checked.
-     * @returns If the ticker is paused.
+     * @param alias The alias of the canvas element: without `tickerId`, checks whether any ticker of this element is paused.
+     * @param tickerId The id of the ticker to check (then `alias` is not used).
+     * @returns If the ticker is paused (`false` if it does not exist).
      */
     isPaused(alias: string, tickerId?: string): boolean;
     /**

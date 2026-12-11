@@ -1,5 +1,6 @@
 import type {
     AnimationOptions,
+    AnimationParameters,
     Keyframes,
     Segment,
     SegmentWithOptions,
@@ -14,9 +15,11 @@ import type {
     UPDATE_PRIORITY,
 } from "@drincs/pixi-vn/pixi.js";
 import type { Devtools } from "@pixi/devtools";
+import type AnimationControls from "./AnimationControls";
 import type { CanvasBaseInterface } from "./CanvasBaseInterface";
 import type CanvasGameState from "./CanvasGameState";
 import type CanvasHtmlLayersInterface from "./CanvasHtmlLayersInterface";
+import type CanvasTimeline from "./CanvasTimeline";
 import type CanvasLayersInterface from "./CanvasLayersInterface";
 import type CanvasBaseItemMemory from "./memory/CanvasBaseItemMemory";
 
@@ -218,6 +221,57 @@ export default interface CanvasManagerInterface {
      */
     resume(): void;
     /**
+     * Animate a Pixi’VN component or components with [Anime.js](https://animejs.com/documentation/animation), in the
+     * style of Anime.js: the properties to animate and the options in the same object.
+     * The Anime.js engine is driven by a PixiJS ticker by default (see the `animationDriver` option of `Game.init`).
+     *
+     * Pixi’VN will keep track of the animation state of this function.
+     * So Pixi’VN will save the animation state in saves.
+     * @param components The PixiJS component(s) to animate. This can be a single component, an array of components, or a string representing the component's alias.
+     * @param parameters The properties to animate and the options. A property takes the value to reach, or an array
+     * of keyframes (`[from, to]`, `[0, 100, 0]`); besides the properties of the component, `pivotX`, `pivotY`,
+     * `scaleX` and `scaleY` can be used. The options are the Anime.js timing options (**times in seconds**:
+     * `duration`, `delay`, `loop`, `alternate`, `ease`, `spring`, ...) and the Pixi’VN ticker options
+     * (`completeOnContinue`, `aliasToRemoveAfter`, ...): every key of `AnimationOptions` is an option.
+     * @param priority The priority of the PixiJS ticker. This parameter sets the ticker's priority. @default UPDATE_PRIORITY.NORMAL
+     * @returns The controls of the animation (`pause()`, `resume()`, `complete()`, `remove()`, `paused`, and `id`,
+     * the id of its ticker), or `undefined` if the animation was not started.
+     * @template T The type of Pixi’VN component(s) being animated.
+     * @example
+     * ```ts
+     * const fly = canvas.animate("alien", { x: 300, alpha: [0, 1], duration: 1, ease: "outQuad" });
+     * fly?.pause();
+     * ```
+     */
+    animate<T extends CanvasBaseInterface<any>>(
+        components: T | string | (string | T)[],
+        parameters: AnimationParameters<T>,
+        priority?: UPDATE_PRIORITY,
+    ): AnimationControls | undefined;
+    /**
+     * Animate a Pixi’VN component with a sequence of segments, played one after the other with
+     * [Anime.js](https://animejs.com/documentation/timeline) (unless a segment sets its own `position`).
+     *
+     * Pixi’VN will keep track of the animation state of this function.
+     * So Pixi’VN will save the animation state in saves.
+     * @param components The PixiJS component to animate, or its alias.
+     * @param sequence The segments: `[keyframes]` or `[keyframes, options]`, where the options are the Anime.js timing
+     * options of the segment (times in seconds) and its `position` on the timeline (`"<<"` starts together with
+     * the previous segment, `"+=0.5"` half a second after it ends, a number is the time from the start, ...).
+     * @param options The options of the whole timeline (`loop`, `alternate`, ...) and the Pixi’VN ticker options.
+     * @param priority The priority of the PixiJS ticker. This parameter sets the ticker's priority. @default UPDATE_PRIORITY.NORMAL
+     * @returns The function returns the ID of the ticker created to animate the component(s).
+     * @template T The type of Pixi’VN component(s) being animated.
+     * @deprecated Use {@link timeline}:
+     * `canvas.timeline({ loop: 1 }).add("alien", { x: 300, duration: 0.8 }).add("alien", { alpha: 0, duration: 0.4 }, "<<").play()`.
+     */
+    animate<T extends CanvasBaseInterface<any>>(
+        components: T | string,
+        sequence: (Segment<T> | SegmentWithOptions<T>)[],
+        options?: SequenceOptions,
+        priority?: UPDATE_PRIORITY,
+    ): string | undefined;
+    /**
      * Animate a Pixi’VN component or components with [Anime.js](https://animejs.com/documentation/animation).
      * The Anime.js engine is driven by a PixiJS ticker by default (see the `animationDriver` option of `Game.init`).
      *
@@ -233,45 +287,37 @@ export default interface CanvasManagerInterface {
      * @param priority The priority of the PixiJS ticker. This parameter sets the ticker's priority. @default UPDATE_PRIORITY.NORMAL
      * @returns The function returns the ID of the ticker created to animate the component(s).
      * @template T The type of Pixi’VN component(s) being animated.
-     * @example
-     * ```ts
-     * canvas.animate("alien", { x: 300, alpha: [0, 1] }, { duration: 1, ease: "outQuad" });
-     * ```
+     * @deprecated Put the options in the same object as the properties:
+     * `canvas.animate("alien", { x: 300, alpha: [0, 1], duration: 1, ease: "outQuad" })`. This form does not
+     * support `id`: it is ignored.
      */
     animate<T extends CanvasBaseInterface<any>>(
         components: T | string | (string | T)[],
         keyframes: Keyframes<T>,
-        options?: AnimationOptions,
+        options: Omit<AnimationOptions, "id"> | undefined,
         priority?: UPDATE_PRIORITY,
     ): string | undefined;
     /**
-     * Animate a Pixi’VN component with a sequence of segments, played one after the other with
-     * [Anime.js](https://animejs.com/documentation/timeline) (unless a segment sets its own `position`).
+     * Creates a timeline of animations on canvas elements, in the style of Anime.js `createTimeline()`: add the
+     * steps with `add(elements, { ...properties, ...timing }, position)` and `label(name, position)`, then start it
+     * with `play()`, which returns the controls of the timeline.
      *
-     * Pixi’VN will keep track of the animation state of this function.
-     * So Pixi’VN will save the animation state in saves.
-     * @param components The PixiJS component to animate, or its alias.
-     * @param sequence The segments: `[keyframes]` or `[keyframes, options]`, where the options are the Anime.js timing
-     * options of the segment (times in seconds) and its `position` on the timeline (`"<<"` starts together with
-     * the previous segment, `"+=0.5"` half a second after it ends, a number is the time from the start, ...).
-     * @param options The options of the whole timeline (`loop`, `alternate`, ...) and the Pixi’VN ticker options.
-     * @param priority The priority of the PixiJS ticker. This parameter sets the ticker's priority. @default UPDATE_PRIORITY.NORMAL
-     * @returns The function returns the ID of the ticker created to animate the component(s).
-     * @template T The type of Pixi’VN component(s) being animated.
+     * Pixi’VN will keep track of the animation state of the timeline, and save it in saves. For this reason
+     * everything is plain data: there is no `call`, `sync` or callback.
+     * @param options The options of the whole timeline (`loop`, `alternate`, `playbackRate`, ..., times in seconds)
+     * and the Pixi’VN ticker options (`completeOnContinue`, `aliasToRemoveAfter`, ...).
+     * @param priority The priority of the PixiJS ticker. @default UPDATE_PRIORITY.NORMAL
      * @example
      * ```ts
-     * canvas.animate("alien", [
-     *     [{ x: 300 }, { duration: 0.8 }],
-     *     [{ alpha: 0 }, { duration: 0.4, position: "<<" }],
-     * ], { loop: 1 });
+     * const intro = canvas
+     *     .timeline({ loop: 1 })
+     *     .add("liam", { x: 600, duration: 0.8 })
+     *     .add("liam", { angle: 15, duration: 0.8 }, "<<")
+     *     .play();
+     * intro?.pause();
      * ```
      */
-    animate<T extends CanvasBaseInterface<any>>(
-        components: T | string,
-        sequence: (Segment<T> | SegmentWithOptions<T>)[],
-        options?: SequenceOptions,
-        priority?: UPDATE_PRIORITY,
-    ): string | undefined;
+    timeline(options?: SequenceOptions, priority?: UPDATE_PRIORITY): CanvasTimeline;
     /* Layers Methods */
 
     /**

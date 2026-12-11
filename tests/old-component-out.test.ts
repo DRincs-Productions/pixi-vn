@@ -4,6 +4,7 @@ import { canvas, transitions } from "../src/canvas";
 import { filters } from "../src/filters";
 import { tickers } from "../src/tickers";
 import { splitTimedKeyframes } from "./helpers/timed-keyframes";
+import { animateCall } from "./helpers/animate-call";
 
 /**
  * `animateOldComponentOut`: when an `xIn` replaces an existing element, the replaced one leaves with the
@@ -49,14 +50,14 @@ describe("animateOldComponentOut", () => {
 
     test.each(["glitchIn", "warpIn"] as const)("%s holds the new image until the exit finishes, including its delay", async (transition) => {
         const spy = spyFilters();
-        const animate = vi.spyOn(canvas, "animate").mockReturnValue("visibility");
+        const animate = vi.spyOn(canvas, "animate").mockReturnValue({ id: "visibility" } as any);
         const next = sprite();
         await transitions[transition]("alias", next, { duration: 2, delay: 0.3 });
         expect(next.alpha).toBe(0);
         const visibility = animate.mock.calls.find(c => c[0] === "alias")!;
-        expect(visibility[2]).toMatchObject({ duration: 0.5, delay: 2.3 });
+        expect(animateCall(visibility).options).toMatchObject({ duration: 0.5, delay: 2.3 });
         const oldFade = animate.mock.calls.find(c => c[0] !== "alias")!;
-        expect(oldFade[2]).toMatchObject({ duration: 0.5, delay: 1.8 });
+        expect(animateCall(oldFade).options).toMatchObject({ duration: 0.5, delay: 1.8 });
         for (const call of spy.mock.calls.filter(c => c[0] === "alias")) {
             expect(call[3]).toMatchObject({ duration: 2, delay: 2.3 });
         }
@@ -65,21 +66,21 @@ describe("animateOldComponentOut", () => {
 
     test.each(["glitchIn", "warpIn"] as const)("%s still waits with fadeComponent false", async (transition) => {
         spyFilters();
-        const animate = vi.spyOn(canvas, "animate").mockReturnValue("visibility");
+        const animate = vi.spyOn(canvas, "animate").mockReturnValue({ id: "visibility" } as any);
         const next = sprite();
         next.alpha = 0.6;
         await transitions[transition]("alias", next, { duration: 2, delay: 0.3, fadeComponent: false });
         expect(next.alpha).toBe(0);
-        const call = animate.mock.calls[0];
-        expect(call[1]).toEqual({ alpha: [0, 0.6] });
-        expect((call[2] as any).duration).toBe(0);
+        const call = animateCall(animate.mock.calls[0]);
+        expect(call.keyframes).toEqual({ alpha: [0, 0.6] });
+        expect(call.options.duration).toBe(0);
         // Starts once the old component has left: its own delay plus the exit duration.
-        expect((call[2] as any).delay).toBe(2.3);
+        expect(call.options.delay).toBe(2.3);
     });
 
     test.each(["glitchIn", "warpIn"] as const)("%s does not wait without an exit animation", async (transition) => {
         const spy = spyFilters();
-        vi.spyOn(canvas, "animate").mockReturnValue("visibility");
+        vi.spyOn(canvas, "animate").mockReturnValue({ id: "visibility" } as any);
         for (const fresh of [false, true]) {
             if (fresh) elements.clear();
             spy.mockClear();
@@ -93,7 +94,7 @@ describe("animateOldComponentOut", () => {
 
     test("flash replacement stages clean filters and a serializable cut instead of a timeout", async () => {
         const spy = spyFilters();
-        const animate = vi.spyOn(canvas, "animate").mockReturnValue("visibility-ticker");
+        const animate = vi.spyOn(canvas, "animate").mockReturnValue({ id: "visibility-ticker" } as any);
         const timeout = vi.spyOn(globalThis, "setTimeout");
         const old = elements.get("alias");
         old.alpha = 0.7;
@@ -114,11 +115,11 @@ describe("animateOldComponentOut", () => {
         expect(timing.duration).toBeCloseTo(1.95);
         expect(timing.delay).toBe(0.4);
         expect(animate).toHaveBeenCalledTimes(2);
-        const visibilityTimes = splitTimedKeyframes((animate.mock.calls[1][1] as any).alpha).times;
+        const visibilityTimes = splitTimedKeyframes(animateCall(animate.mock.calls[1]).keyframes.alpha).times;
         // A hard cut: two keyframes at the same offset, the moment the incoming overlay starts fading.
         expect(visibilityTimes[1]).toBe(visibilityTimes[2]);
         expect(visibilityTimes[1]).toBeCloseTo(incomingAlpha.times[1]);
-        const visibility = animate.mock.calls[1][2] as any;
+        const visibility = animateCall(animate.mock.calls[1]).options;
         expect(visibility.duration).toBe(timing.duration);
         expect(visibility.delay).toBe(timing.delay);
         expect(tickers.completeOnStepEnd).toHaveBeenCalledTimes(4);
@@ -126,7 +127,7 @@ describe("animateOldComponentOut", () => {
 
     test("flash replacement respects completeOnContinue false", async () => {
         spyFilters();
-        vi.spyOn(canvas, "animate").mockReturnValue("visibility-ticker");
+        vi.spyOn(canvas, "animate").mockReturnValue({ id: "visibility-ticker" } as any);
         await transitions.flashIn("alias", sprite(), { completeOnContinue: false });
         expect(tickers.completeOnStepEnd).not.toHaveBeenCalled();
     });
@@ -239,17 +240,17 @@ describe("animateOldComponentOut", () => {
     });
 
     test("tvIn: the new element only starts once the replaced one has finished turning off", async () => {
-        const animate = vi.spyOn(canvas, "animate").mockReturnValue("canvas-ticker");
+        const animate = vi.spyOn(canvas, "animate").mockReturnValue({ id: "canvas-ticker" } as any);
         const spy = spyFilters();
         await transitions.tvIn("alias", sprite(), { duration: 2 });
 
         // The old element's tvOut (canvas.animate on "alias_temp_tv") has no delay...
         const oldCall = animate.mock.calls.find((c) => c[0] === "alias_temp_tv");
         expect(oldCall).toBeDefined();
-        expect((oldCall![2] as any).delay).toBeUndefined();
+        expect(animateCall(oldCall!).options.delay).toBeUndefined();
         // ...and every ticker of the new element is delayed by the old one's duration.
         const newCall = animate.mock.calls.find((c) => c[0] === "alias");
-        expect((newCall![2] as any).delay).toBe(2);
+        expect(animateCall(newCall!).options.delay).toBe(2);
         const newFilterCalls = spy.mock.calls.filter((c) => c[0] === "alias");
         expect(newFilterCalls.length).toBeGreaterThan(0);
         for (const call of newFilterCalls) {
@@ -259,7 +260,7 @@ describe("animateOldComponentOut", () => {
 
     test("rippleIn: the replaced element is dissolved, together with the in", async () => {
         const spy = spyFilters();
-        const animate = vi.spyOn(canvas, "animate").mockReturnValue("canvas-ticker");
+        const animate = vi.spyOn(canvas, "animate").mockReturnValue({ id: "canvas-ticker" } as any);
         await transitions.rippleIn("alias", sprite(), { duration: 1 });
 
         const dissolve = animate.mock.calls.find((c) => c[0] === "alias_temp_ripple");
@@ -269,19 +270,19 @@ describe("animateOldComponentOut", () => {
     });
 
     test("moveIn: animateOldComponentOut animates the replaced element out", async () => {
-        const animate = vi.spyOn(canvas, "animate").mockReturnValue("canvas-ticker");
+        const animate = vi.spyOn(canvas, "animate").mockReturnValue({ id: "canvas-ticker" } as any);
         await transitions.moveIn("alias", sprite(), { animateOldComponentOut: true });
         expect(animate.mock.calls.some((c) => c[0] === "alias_temp_movein")).toBe(true);
     });
 
     test("moveIn: the removeOldComponentWithMoveOut alias (removed in v1.10.0) is no longer read", async () => {
-        const animate = vi.spyOn(canvas, "animate").mockReturnValue("canvas-ticker");
+        const animate = vi.spyOn(canvas, "animate").mockReturnValue({ id: "canvas-ticker" } as any);
         await transitions.moveIn("alias", sprite(), { removeOldComponentWithMoveOut: true } as any);
         expect(animate.mock.calls.some((c) => c[0] === "alias_temp_movein")).toBe(false);
     });
 
     test("moveIn: animateOldComponentOut is off by default", async () => {
-        const animate = vi.spyOn(canvas, "animate").mockReturnValue("canvas-ticker");
+        const animate = vi.spyOn(canvas, "animate").mockReturnValue({ id: "canvas-ticker" } as any);
         await transitions.moveIn("alias", sprite());
         expect(animate.mock.calls.some((c) => c[0] === "alias_temp_movein")).toBe(false);
     });

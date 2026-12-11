@@ -8,49 +8,63 @@ helpers, custom transitions built on `canvas.animate`/`filters.animate`, and the
 
 Docs: [pixi-vn.com/start/canvas-transition](https://pixi-vn.com/start/canvas-transition).
 
-All transition helpers take `(alias, componentOrUrl?, props?, priority?)`. If you omit the
-component/URL argument, the `alias` itself is used as the texture URL/alias. Each function
-replaces (or removes) whatever is currently registered under `alias`, transferring position and
-running tickers from the old element automatically. They all return a `Promise` (or array) of
-ticker ids you can pass to `tickers.forceCompletion` if you need to await completion, but
+Every entrance transition (`xIn`, `showWithDissolve`, `showWithFade`) takes `(target, props?, priority?)`.
+`target` is the alias of the canvas element, which is also the asset to show, or `{ alias, component }` to
+show a different asset under that alias. `component` is an asset alias or URL (a video URL adds a
+`VideoSprite`), an array of them (an `ImageContainer`), `{ value, options }` to pass the element's options,
+or an existing canvas element. The exit transitions (`xOut`, `removeWith*`) take `(alias, props?, priority?)`.
+
+Each function replaces (or removes) whatever is currently registered under `alias`, transferring
+position and running tickers from the old element automatically. They all return a `Promise` (or
+array) of ticker ids you can pass to `tickers.forceCompletion` if you need to await completion, but
 usually you just call and move on.
 
 ```ts
-import {
-  showWithDissolve,
-  removeWithDissolve, // fade the new image in / fade the current one out
-  showWithFade,
-  removeWithFade, // cross-fade old -> new (falls back to dissolve if none exists)
-  moveIn,
-  moveOut, // slide in/out from a screen edge
-  zoomIn,
-  zoomOut, // scale in/out from a screen edge
-  pushIn,
-  pushOut, // new image pushes the old one off-screen
-} from "@drincs/pixi-vn";
+import { transitions } from "@drincs/pixi-vn";
 
 // change background with a 1 s dissolve (all times are in seconds) ("bg-forest" is a manifest alias)
-await showWithDissolve("background", "bg-forest", { duration: 1 });
+await transitions.showWithDissolve({ alias: "background", component: "bg-forest" }, { duration: 1 });
 
-// slide a character sprite in from the left
-await moveIn("liam", "liam-neutral", { direction: "left", duration: 0.5 });
+// slide a character sprite in from the left ("liam" is both the alias and the asset)
+await transitions.moveIn("liam", { direction: "left", duration: 0.5 });
+
+// show a different asset under the same alias
+await transitions.zoomIn({ alias: "liam", component: "liam-happy" }, { duration: 0.5 });
 
 // remove a character with a zoom-out toward the right edge
-zoomOut("liam", { direction: "right", duration: 0.5 });
+transitions.zoomOut("liam", { direction: "right", duration: 0.5 });
 ```
+
+The other transitions in the namespace: `removeWithDissolve`, `removeWithFade` (cross-fade old -> new
+with `showWithFade`, which falls back to a dissolve if nothing is there yet), `moveOut`, `zoomOut`,
+and `pushIn`/`pushOut` (the new image pushes the old one off-screen).
 
 `props` extends `AnimationOptions` from `@drincs/pixi-vn/animejs` — the
 [Anime.js](https://animejs.com/documentation/animation) timing options, with **times in
 seconds** as in the rest of Pixi'VN (`duration`, `delay`, `loop`, `alternate`, `ease` such as `"outQuad"`/`"inOutSine"`,
 `spring`, ...) — plus a `completeOnContinue` flag (default `true`) that finishes the transition
 immediately when the player advances the narration before the animation ends — leave this at its
-default unless you specifically want an animation to be interruptible/ignored. Since **v1.10.0**;
-before that the options were `motion`'s (see `pixi-vn-migration`).
+default unless you specifically want an animation to be interruptible/ignored.
+
+`props` also accepts an `id`, passed to Anime.js. Do **not** add one to transitions and effects by
+default: add it only when asked. Then use `"{label id} - {transition or effect name} - {what it does}"`,
+where the description is in English and has five words or fewer, e.g.
+`transitions.moveIn({ alias: "liam", component: "liam-neutral" }, { id: "intro - moveIn - liam enters", duration: 0.5 })`.
+
+A transition or effect that runs several animations gives the `id` to the main one only; the others get
+a derived `id`, such as `"intro - moveIn - liam enters (old out)"` for the exit of the replaced element or
+`"… (rgb split)"` for the second filter of a glitch. In the AnimatorKit editor only the main animation can
+be saved, into the props: the others are visible and read the same props, so after a reload they follow
+what was saved. The effects that move an element (`shakeEffect`, `swayEffect`, `bounceEffect`, ...) use
+relative keyframes (`"+=10"`, `"*=1.2"`), so they start from wherever the element is. Editing one of their
+keyframes in the editor writes that keyframe as an absolute value and the effect's parameters (`distance`,
+`angle`, ...) no longer apply to that property: tune timing and ease freely, edit keyframes only to fix them
+for that call.
 
 ### Generic reveal/filter transitions: wipe, iris, split, flash, blur, pixelate, glitch, twist, warp, ripple, noiseDissolve, tv, pinch
 
 Like every transition, these are only exposed through the `transitions` namespace, each as a matched `xIn`/`xOut` pair with the same
-`(alias, componentOrUrl?, props?, priority?)` / `(alias, props?, priority?)` shapes as above.
+`(target, props?, priority?)` / `(alias, props?, priority?)` shapes as above.
 They favor a handful of configurable options over narrative-specific variants — e.g. there's one
 `wipeIn`, not `wipeLeft`/`wipeRight`.
 
@@ -59,22 +73,22 @@ import { transitions } from "@drincs/pixi-vn";
 
 // wipe: a moving boundary reveals/conceals the image. `angle` in degrees (0 = left-to-right, 90 =
 // bottom-to-top, ...); `direction` ("up"/"down"/"left"/"right") is a shorthand for the 4 cardinal angles.
-await transitions.wipeIn("background", "bg-forest", {
+await transitions.wipeIn({ alias: "background", component: "bg-forest" }, {
   direction: "left",
   duration: 1,
 });
-await transitions.wipeIn("background", "bg-night", { angle: 45, duration: 1 }); // diagonal wipe
+await transitions.wipeIn({ alias: "background", component: "bg-night" }, { angle: 45, duration: 1 }); // diagonal wipe
 transitions.wipeOut("background", { angle: 180, invert: true, duration: 1 });
 
 // iris: an expanding/contracting radial mask. `origin` is normalized (0-1) to the element's own bounds.
-await transitions.irisIn("liam", "liam-happy", {
+await transitions.irisIn({ alias: "liam", component: "liam-happy" }, {
   origin: { x: 0.5, y: 0.3 },
   duration: 0.8,
 });
 transitions.irisOut("liam", { aspect: 2, duration: 0.8 }); // aspect > 1 = wide ellipse instead of a circle
 
 // split: two mask panels move apart/together - covers "curtain" effects without a dedicated API.
-await transitions.splitIn("background", "bg-forest", {
+await transitions.splitIn({ alias: "background", component: "bg-forest" }, {
   orientation: "horizontal",
   duration: 1,
 });
@@ -85,7 +99,7 @@ transitions.splitOut("background", {
 });
 
 // flash: a configurable color overlay (not just white) fades in/hold/out, optionally pulsing.
-await transitions.flashIn("background", "bg-forest", { duration: 0.15 }); // white camera-flash reveal
+await transitions.flashIn({ alias: "background", component: "bg-forest" }, { duration: 0.15 }); // white camera-flash reveal
 transitions.flashOut("liam", {
   color: 0xff0033,
   holdDuration: 0.05,
@@ -94,26 +108,26 @@ transitions.flashOut("liam", {
 }); // red damage flash
 
 // blur / pixelate: the image is shown already blurred/pixelated and resolves into focus (or the reverse for *Out).
-await transitions.blurIn("liam", "liam-happy", { strength: 40, duration: 1 });
+await transitions.blurIn({ alias: "liam", component: "liam-happy" }, { strength: 40, duration: 1 });
 transitions.blurOut("liam", { duration: 1 });
-await transitions.pixelateIn("background", "bg-forest", {
+await transitions.pixelateIn({ alias: "background", component: "bg-forest" }, {
   pixelSize: 48,
   duration: 1,
 });
 transitions.pixelateOut("background", { duration: 1 });
 
 // glitch: jittery slices + red/blue split, settling on *In, building up on *Out.
-await transitions.glitchIn("liam", "liam-happy", { strength: 40, bursts: 3 });
+await transitions.glitchIn({ alias: "liam", component: "liam-happy" }, { strength: 40, bursts: 3 });
 // twist: unwinds out of (or winds into) a swirl - `angle` in degrees, `origin` normalized.
 transitions.twistOut("liam", { angle: 540 });
 // warp: radial zoom-blur streaks, like dropping out of / jumping into hyperspace.
-await transitions.warpIn("background", "bg-space", { strength: 0.6 });
+await transitions.warpIn({ alias: "background", component: "bg-space" }, { strength: 0.6 });
 // ripple: fades in/out through a spreading water ring - dreams, magic, memories.
-await transitions.rippleIn("liam", "liam-dream", {
+await transitions.rippleIn({ alias: "liam", component: "liam-dream" }, {
   origin: { x: 0.5, y: 0.3 },
 });
 // noiseDissolve: the classic VN image dissolve - organic noise blotches (`edge: "soft"` for a cloudy fade).
-await transitions.noiseDissolveIn("background", "bg-night", {
+await transitions.noiseDissolveIn({ alias: "background", component: "bg-night" }, {
   edge: "hard",
   noiseScale: 8,
 });
@@ -123,7 +137,7 @@ transitions.tvOut("liam", { lineThickness: 0.02, brightness: 3 });
 transitions.pinchOut("liam", { mode: "pinch" });
 
 // move/push also take an optional motion-blur trail (true = 40px, or a length in pixels).
-await transitions.moveIn("liam", "liam-happy", {
+await transitions.moveIn({ alias: "liam", component: "liam-happy" }, {
   direction: "right",
   duration: 0.6,
   motionBlur: true,
@@ -161,12 +175,7 @@ export default async function showWithDissolve(
   const { completeOnContinue = true, ...options } = props;
   canvas.add(alias, component);
   component.alpha = 0;
-  const id = canvas.animate(
-    alias,
-    { alpha: 1 },
-    { ...options, completeOnContinue },
-    priority,
-  );
+  const id = canvas.animate(alias, { alpha: 1, ...options, completeOnContinue }, priority)?.id;
   if (component.haveEmptyTexture) await component.load();
   if (id) return [id];
 }
@@ -303,7 +312,7 @@ await effects.punchEffect("liam", {
 await effects.punchEffect("liam", { mode: "rotation", strength: 20 });
 
 // low-level: animate arbitrary numeric properties with keyframe arrays (times in seconds)
-canvas.animate("liam", { alpha: [0, 1], y: [50, 0] }, { duration: 0.8 });
+canvas.animate("liam", { alpha: [0, 1], y: [50, 0], duration: 0.8 });
 ```
 
 There's no separate "tremble"/"vibration" primitive — that's just `shakeEffect` configured with a

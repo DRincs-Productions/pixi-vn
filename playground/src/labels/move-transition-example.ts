@@ -18,13 +18,13 @@ registerTestLabel(
             Assets.add({ alias: imageB, src: imageData("#2f6690") });
             await Assets.load([imageA, imageB]);
             canvas.clear();
-            await transitions.moveIn("move-image", imageA, { direction: "left", duration: 1 });
+            await transitions.moveIn({ alias: "move-image", component: imageA }, { direction: "left", duration: 1 });
             narration.dialogue = {
                 text: "moveIn (from left): the orange image should slide in from the left edge to its resting position. Continue to replace it, moving out via the right edge.",
             };
         },
         async () => {
-            await transitions.moveIn("move-image", imageB, {
+            await transitions.moveIn({ alias: "move-image", component: imageB }, {
                 direction: "right",
                 duration: 1,
                 animateOldComponentOut: true,
@@ -40,7 +40,7 @@ registerTestLabel(
             };
         },
         async () => {
-            await transitions.moveIn("move-image", imageA, {
+            await transitions.moveIn({ alias: "move-image", component: imageA }, {
                 direction: "left",
                 duration: 1,
                 motionBlur: true,

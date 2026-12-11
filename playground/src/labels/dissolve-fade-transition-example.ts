@@ -29,13 +29,16 @@ registerTestLabel(
             };
         },
         async () => {
-            await transitions.showWithDissolve("dissolve-image", { value: imageA, options: { xAlign: 0.5, yAlign: 0.5, anchor: 0.5 } }, { duration: 1 });
+            await transitions.showWithDissolve(
+                { alias: "dissolve-image", component: { value: imageA, options: { xAlign: 0.5, yAlign: 0.5, anchor: 0.5 } } },
+                { duration: 1 },
+            );
             narration.dialogue = {
                 text: "showWithDissolve: the orange image should fade in from transparent. Continue to replace it with showWithFade.",
             };
         },
         async () => {
-            await transitions.showWithFade("dissolve-image", imageB, { duration: 1 });
+            await transitions.showWithFade({ alias: "dissolve-image", component: imageB }, { duration: 1 });
             narration.dialogue = {
                 text: "showWithFade (replace): the orange image fades out, then the blue image fades in. Continue to remove it.",
             };

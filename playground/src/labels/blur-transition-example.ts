@@ -18,13 +18,13 @@ registerTestLabel(
             Assets.add({ alias: imageB, src: imageData("#2f6690") });
             await Assets.load([imageA, imageB]);
             canvas.clear();
-            await transitions.blurIn("blur-image", imageA, { duration: 1.5 });
+            await transitions.blurIn({ alias: "blur-image", component: imageA }, { duration: 1.5 });
             narration.dialogue = {
                 text: "blurIn (default strength 32): the orange image should start heavily blurred and sharpen into focus. Continue for a stronger, slower blur.",
             };
         },
         async () => {
-            await transitions.blurIn("blur-image", imageB, {
+            await transitions.blurIn({ alias: "blur-image", component: imageB }, {
                 strength: 60,
                 duration: 2,
                 quality: 6,

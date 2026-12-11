@@ -18,13 +18,13 @@ registerTestLabel(
             Assets.add({ alias: imageB, src: imageData("#2f6690") });
             await Assets.load([imageA, imageB]);
             canvas.clear();
-            await transitions.irisIn("iris-image", imageA, { duration: 1.5 });
+            await transitions.irisIn({ alias: "iris-image", component: imageA }, { duration: 1.5 });
             narration.dialogue = {
                 text: "irisIn (centered): a circular mask should expand from the center to reveal the orange image. Continue for an off-center iris.",
             };
         },
         async () => {
-            await transitions.irisIn("iris-image", imageB, {
+            await transitions.irisIn({ alias: "iris-image", component: imageB }, {
                 origin: { x: 0.2, y: 0.8 },
                 duration: 1.5,
             });

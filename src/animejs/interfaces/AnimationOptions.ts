@@ -15,7 +15,7 @@ import {
  * The [Anime.js timer options](https://animejs.com/documentation/timer/timer-playback-settings) Pixi'VN accepts
  * (`loop`, `loopDelay`, `alternate`, `reversed`, `playbackRate`, `priority`, ...), restricted to plain,
  * JSON-serializable data so a running animation can be saved and restored. Times are in **seconds**, like everywhere
- * else in Pixi'VN (Pixi'VN converts them to the milliseconds of Anime.js).
+ * else in Pixi'VN (the Anime.js engine is set to seconds).
  */
 export type TimingOptions = Omit<TimerOptions, "duration" | "delay" | "autoplay" | "loopDelay"> & {
     /** Duration of one iteration, in seconds. */
@@ -55,6 +55,59 @@ export type Keyframes<T = CanvasBaseInterface<any>> = {
 } & Record<string, unknown>;
 
 /**
+ * The parameters of `canvas.animate`/`animejs.animate`, in the style of Anime.js: the properties to animate
+ * and the options (timing in seconds, ease, Pixi'VN ticker options) in the same object. The keys of
+ * {@link AnimationOptions} are options, every other key is a property to animate.
+ * @example
+ * { x: 600, alpha: [0, 1], duration: 1.2, ease: "inOutQuad", completeOnContinue: true }
+ */
+export type AnimationParameters<T = CanvasBaseInterface<any>> = Keyframes<T> & AnimationOptions;
+
+/**
+ * The parameters of one step of `canvas.timeline(...).add(...)`: the properties to animate and the timing of the
+ * step (in seconds), in the same object. Only plain, JSON-serializable data: the Pixi'VN ticker options belong to the
+ * whole timeline.
+ * @example
+ * { id: "Slide", x: 600, duration: 0.8, ease: "outQuad" }
+ */
+export type TimelineSegment<T = CanvasBaseInterface<any>> = Keyframes<T> & TimingOptions;
+
+/** Every key of {@link AnimationOptions}: the type check makes sure a new option cannot be missed. */
+const optionKeys = {
+    id: true,
+    muted: true,
+    duration: true,
+    delay: true,
+    loopDelay: true,
+    reversed: true,
+    alternate: true,
+    loop: true,
+    autoplay: true,
+    frameRate: true,
+    playbackRate: true,
+    priority: true,
+    ease: true,
+    spring: true,
+    aliasToRemoveAfter: true,
+    tickerAliasToResume: true,
+    tickerIdToResume: true,
+    completeOnContinue: true,
+} satisfies Record<keyof AnimationOptions, true>;
+
+/** Splits {@link AnimationParameters} into the properties to animate and the options. */
+export function splitAnimationParameters<T>(parameters: AnimationParameters<T>): {
+    keyframes: Keyframes<T>;
+    options: AnimationOptions;
+} {
+    const keyframes: Record<string, unknown> = {};
+    const options: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(parameters)) {
+        (Object.hasOwn(optionKeys, key) ? options : keyframes)[key] = value;
+    }
+    return { keyframes: keyframes as Keyframes<T>, options: options as AnimationOptions };
+}
+
+/**
  * A step of a sequence: the animation of one or more canvas elements, placed on the timeline.
  */
 export interface SequenceAnimation {
@@ -77,13 +130,24 @@ export interface SequenceLabel {
 
 export type SequenceStep = SequenceAnimation | SequenceLabel;
 
+/** A step built by `canvas.timeline(...)`: an animation (properties and timing in one object) or a label. */
+export type CanvasTimelineStep =
+    | { target: string | string[]; parameters: TimelineSegment; position?: TimelinePosition }
+    | SequenceLabel;
+
 /** The options of one segment of a sequence: its timing and where it starts on the timeline. */
 export type SegmentOptions = TimingOptions & Pick<SequenceAnimation, "position">;
 
-/** A segment of the sequence form of `animejs.animate` (and `canvas.animate`): the properties to animate. */
+/**
+ * A segment of the sequence form of `animejs.animate` (and `canvas.animate`): the properties to animate.
+ * @deprecated The sequence form is deprecated: use `canvas.timeline(...).add(...)` and {@link TimelineSegment}.
+ */
 export type Segment<T = CanvasBaseInterface<any>> = [Keyframes<T>];
 
-/** A segment of the sequence form of `animejs.animate` (and `canvas.animate`), with its own timing and position. */
+/**
+ * A segment of the sequence form of `animejs.animate` (and `canvas.animate`), with its own timing and position.
+ * @deprecated The sequence form is deprecated: use `canvas.timeline(...).add(...)` and {@link TimelineSegment}.
+ */
 export type SegmentWithOptions<T = CanvasBaseInterface<any>> = [
     Keyframes<T>,
     SegmentOptions,
@@ -110,14 +174,6 @@ export function splitOptions(options: AnimationOptions | undefined): {
     };
 }
 
-/** Pixi'VN times are in seconds, Anime.js times in milliseconds. */
-export function toMs<V>(value: V): V {
-    return (typeof value === "number" ? value * 1000 : value) as V;
-}
-
-/** The time parameters that Pixi'VN takes in seconds and Anime.js in milliseconds. */
-export const timeKeys = new Set(["duration", "delay", "loopDelay"]);
-
 function toAnimeEase(ease: TimingOptions["ease"]): unknown {
     if (Array.isArray(ease)) {
         return cubicBezier(...ease);
@@ -130,15 +186,14 @@ function toAnimeEase(ease: TimingOptions["ease"]): unknown {
     return ease;
 }
 
-/** Converts the serializable timing options (times in seconds) to Anime.js parameters (times in milliseconds). */
+/**
+ * Converts the serializable timing options to Anime.js parameters: `spring` and a cubic Bézier `ease` array become
+ * Anime.js eases. Times need no conversion: the engine works in seconds (see `engine.timeUnit` in the driver).
+ */
 export function toAnimeTiming(options: TimingOptions = {}): Record<string, unknown> {
-    const { spring: springOptions, ease, loop, ...rest } = options;
-    const params: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(rest)) {
-        params[key] = timeKeys.has(key) ? toMs(value) : value;
-    }
+    const { spring: springOptions, ease, loop, ...params } = options as TimingOptions & Record<string, unknown>;
     if (springOptions) {
-        params.ease = spring({ ...springOptions, duration: toMs(springOptions.duration) });
+        params.ease = spring(springOptions);
     } else if (ease !== undefined) {
         params.ease = toAnimeEase(ease);
     }
@@ -150,9 +205,8 @@ export function toAnimeTiming(options: TimingOptions = {}): Record<string, unkno
 }
 
 /**
- * Converts the keyframes to Anime.js parameters: the times of the tweens they contain (for example
- * `{ alpha: [{ to: 1, duration: 0.2 }, { to: 0, duration: 0.8 }] }`) go from seconds to milliseconds, and a cubic
- * Bézier `ease` array becomes an Anime.js ease.
+ * Converts the keyframes to Anime.js parameters: a cubic Bézier `ease` array inside a tween (for example
+ * `{ alpha: [{ to: 1, ease: [0.7, 0.1, 0.5, 0.9] }] }`) becomes an Anime.js ease.
  */
 export function toAnimeKeyframes(keyframes: Record<string, unknown> | undefined): Record<string, unknown> {
     const convert = (value: unknown): unknown => {
@@ -162,44 +216,12 @@ export function toAnimeKeyframes(keyframes: Record<string, unknown> | undefined)
         if (value === null || typeof value !== "object") {
             return value;
         }
-        const result: Record<string, unknown> = {};
-        for (const [key, item] of Object.entries(value)) {
-            if (timeKeys.has(key)) {
-                result[key] = toMs(item);
-            } else if (key === "ease") {
-                result[key] = toAnimeEase(item as TimingOptions["ease"]);
-            } else {
-                result[key] = convert(item);
-            }
-        }
-        return result;
+        return Object.fromEntries(
+            Object.entries(value).map(([key, item]) => [
+                key,
+                key === "ease" ? toAnimeEase(item as TimingOptions["ease"]) : convert(item),
+            ]),
+        );
     };
     return convert(keyframes ?? {}) as Record<string, unknown>;
-}
-
-/**
- * Converts a time position (in seconds) to the Anime.js one (in milliseconds): `1.5` → `1500`, `"+=0.5"` → `"+=500"`,
- * `"<<-=0.2"` → `"<<-=200"`. Labels, `"<"`, `"<<"` and multipliers (`"*=0.5"`) are kept.
- */
-export function toAnimePosition(position: TimelinePosition | undefined): TimelinePosition | undefined {
-    return scaleTimelinePosition(position, 1000);
-}
-
-export function scaleTimelinePosition(
-    position: TimelinePosition | undefined,
-    factor: number,
-): TimelinePosition | undefined {
-    if (typeof position === "number") {
-        return position * factor;
-    }
-    if (typeof position === "string") {
-        if (position.trim() && Number.isFinite(Number(position))) {
-            return Number(position) * factor;
-        }
-        return position.replace(
-            /([+-]=)([+-]?\d*\.?\d+(?:e[+-]?\d+)?)$/i,
-            (_, operator: string, value: string) => `${operator}${Number(value) * factor}`,
-        );
-    }
-    return position;
 }

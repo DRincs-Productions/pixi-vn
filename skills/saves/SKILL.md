@@ -28,8 +28,7 @@ Game.jsonToGameState(json: string): GameState
 - **`Game.exportGameState()`** returns a plain `GameState` object — version info plus the current
   storage, canvas, sound, and history data — suitable for `JSON.stringify`.
 - **`Game.restoreGameState(data)`** restores everything from a previously exported `GameState`,
-  using whatever navigate function was set via `Game.onNavigate`/`Game.init`'s `navigate` option —
-  it no longer takes a navigate function as a second argument.
+  using whatever navigate function was set via `Game.onNavigate`/`Game.init`'s `navigate` option.
 - **`Game.jsonToGameState(json)`** just parses a JSON string back into a `GameState` — a thin
   wrapper around `JSON.parse` with the right type, for symmetry with `exportGameState`.
 
