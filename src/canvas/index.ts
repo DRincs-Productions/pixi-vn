@@ -127,6 +127,8 @@ export type {
     ShowWithDissolveTransitionProps,
     ShowWithFadeTransitionProps,
     SplitInOutProps,
+    TransitionComponent,
+    TransitionTarget,
     TvInOutProps,
     TwistInOutProps,
     WarpInOutProps,

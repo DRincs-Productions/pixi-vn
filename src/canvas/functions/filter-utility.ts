@@ -46,6 +46,8 @@ export function addMotionFilterEffect(
     filter: Filter,
     keyframes: Record<string, number[]>,
     args: {
+        /** Forwarded to Anime.js as the animation's `id`. */
+        id?: AnimationOptions["id"];
         /** In seconds. @default 1 */
         duration?: number;
         delay?: number;
@@ -71,6 +73,7 @@ export function addMotionFilterEffect(
         filter,
         args.times ? timedKeyframes(keyframes, args.times, duration) : keyframes,
         {
+            id: args.id,
             duration,
             delay: args.delay,
             ease: args.ease,

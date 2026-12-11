@@ -16,9 +16,41 @@ function createSprite() {
     return sprite as unknown as import("../src/canvas").CanvasBaseInterface<any>;
 }
 
+/** Resolves Anime.js relative values (`"+=10"`, `"-=5"`, `"*=1.2"`), each relative to the previous one, from `from`. */
+function resolveRelative(from: number, values: (number | string)[]): number[] {
+    let current = from;
+    return values.map((value) => {
+        if (typeof value === "number") {
+            current = value;
+        } else {
+            const amount = Number(value.slice(2));
+            current = value.startsWith("+=") ? current + amount : value.startsWith("-=") ? current - amount : current * amount;
+        }
+        return current;
+    });
+}
+
+/**
+ * Spies `canvas.animate`. The effects animate with relative values (see `relativeKeyframes`): the spy turns them into
+ * absolute values, from the value of the element when the effect starts, so the tests can check where it goes.
+ */
 function spyOnCanvas(target: import("../src/canvas").CanvasBaseInterface<any> | undefined) {
     vi.spyOn(canvas, "find").mockReturnValue(target);
-    return vi.spyOn(canvas, "animate").mockReturnValue({ id: "ticker-id" } as any);
+    const read: Record<string, () => number> = {
+        x: () => target!.position.x,
+        y: () => target!.position.y,
+        rotation: () => target!.rotation,
+        scaleX: () => target!.scale.x,
+        scaleY: () => target!.scale.y,
+    };
+    return vi.spyOn(canvas, "animate").mockImplementation(((_alias: string, parameters: Record<string, unknown>) => {
+        for (const [key, value] of Object.entries(parameters ?? {})) {
+            if (read[key] && Array.isArray(value)) {
+                parameters[key] = resolveRelative(read[key](), value);
+            }
+        }
+        return { id: "ticker-id" };
+    }) as any);
 }
 
 function expectCloseArray(actual: number[], expected: number[]) {
@@ -81,8 +113,8 @@ describe("pulseEffect", () => {
 
         expect(ids).toEqual(["ticker-id"]);
         const [, keyframes] = animateSpy.mock.calls[0] as [string, { scaleX: number[]; scaleY: number[] }, any];
-        expect(keyframes.scaleX).toEqual([2, 3, 2, 2.5, 2]);
-        expect(keyframes.scaleY).toEqual([3, 4.5, 3, 3.75, 3]);
+        expectCloseArray(keyframes.scaleX, [2, 3, 2, 2.5, 2]);
+        expectCloseArray(keyframes.scaleY, [3, 4.5, 3, 3.75, 3]);
     });
 });
 
@@ -478,5 +510,27 @@ describe("glowPulseEffect", () => {
         ];
         expect(filter).toBeInstanceOf(filters.GlowFilter);
         expect(keyframes.outerStrength).toEqual([0, 4, 0, 2, 0, 1, 0]);
+    });
+});
+
+describe("the effects animate with relative values", () => {
+    test.each([
+        ["shakeEffect", () => effects.shakeEffect("alias"), "x"],
+        ["bounceEffect", () => effects.bounceEffect("alias"), "y"],
+        ["hopEffect", () => effects.hopEffect("alias"), "y"],
+        ["wiggleEffect", () => effects.wiggleEffect("alias"), "rotation"],
+        ["nodEffect", () => effects.nodEffect("alias"), "x"],
+        ["swayEffect", () => effects.swayEffect("alias"), "x"],
+        ["pulseEffect", () => effects.pulseEffect("alias"), "scaleX"],
+        ["punchEffect", () => effects.punchEffect("alias"), "scaleY"],
+    ] as const)("%s", async (_name, run, property) => {
+        vi.spyOn(canvas, "find").mockReturnValue(createSprite());
+        const animateSpy = vi.spyOn(canvas, "animate").mockReturnValue({ id: "ticker-id" } as any);
+        await run();
+        const values = (animateSpy.mock.calls[0][1] as Record<string, unknown>)[property] as unknown[];
+        expect(values.length).toBeGreaterThan(1);
+        for (const value of values) {
+            expect(value).toMatch(property.startsWith("scale") ? /^\*=/ : /^[+-]=/);
+        }
     });
 });

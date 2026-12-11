@@ -18,13 +18,13 @@ registerTestLabel(
             Assets.add({ alias: imageB, src: imageData("#2f6690", 180, 320) });
             await Assets.load([imageA, imageB]);
             canvas.clear();
-            await transitions.flashIn("flash-image", imageA, { duration: 0.4 });
+            await transitions.flashIn({ alias: "flash-image", component: imageA }, { duration: 0.4 });
             narration.dialogue = {
                 text: "flashIn (white, default, new element): the orange image should appear, flash white, then settle to normal. Continue to replace it with a differently-sized image.",
             };
         },
         async () => {
-            await transitions.flashIn("flash-image", imageB, {
+            await transitions.flashIn({ alias: "flash-image", component: imageB }, {
                 color: 0xffee00,
                 duration: 0.3,
             });

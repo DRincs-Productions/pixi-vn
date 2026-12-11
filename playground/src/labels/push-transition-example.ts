@@ -18,13 +18,13 @@ registerTestLabel(
             Assets.add({ alias: imageB, src: imageData("#2f6690") });
             await Assets.load([imageA, imageB]);
             canvas.clear();
-            await transitions.pushIn("push-image", imageA, { direction: "left", duration: 1 });
+            await transitions.pushIn({ alias: "push-image", component: imageA }, { direction: "left", duration: 1 });
             narration.dialogue = {
                 text: "pushIn (from left): the orange image should push in from the left edge, filling the canvas. Continue to replace it with a push from the right - the old image should be pushed out as the new one pushes in.",
             };
         },
         async () => {
-            await transitions.pushIn("push-image", imageB, { direction: "right", duration: 1 });
+            await transitions.pushIn({ alias: "push-image", component: imageB }, { direction: "right", duration: 1 });
             narration.dialogue = {
                 text: "pushIn (from right, replace): the orange image should be pushed out to the left as the blue image pushes in from the right. Continue to remove it.",
             };
@@ -36,7 +36,7 @@ registerTestLabel(
             };
         },
         async () => {
-            await transitions.pushIn("push-image", imageA, {
+            await transitions.pushIn({ alias: "push-image", component: imageA }, {
                 direction: "left",
                 duration: 1,
                 motionBlur: true,

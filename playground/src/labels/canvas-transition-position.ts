@@ -24,13 +24,13 @@ registerTestLabel(
             };
         },
         async () => {
-            await transitions.showWithDissolve("transition-image", secondImage, { duration: 2 });
+            await transitions.showWithDissolve({ alias: "transition-image", component: secondImage }, { duration: 2 });
             narration.dialogue = {
                 text: "Dissolve should keep the image at the same position. Continue to test fade.",
             };
         },
         async () => {
-            await transitions.showWithFade("transition-image", firstImage, { duration: 2 });
+            await transitions.showWithFade({ alias: "transition-image", component: firstImage }, { duration: 2 });
             narration.dialogue = {
                 text: "Fade should keep the image at the same position.",
             };

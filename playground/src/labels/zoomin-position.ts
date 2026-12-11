@@ -15,9 +15,9 @@ registerTestLabel(
             Assets.add({ alias: imageAlias, src: imageUrl });
             await Assets.load(imageAlias);
             canvas.clear();
-            await transitions.zoomIn("zoom-image", {
-                value: [imageAlias],
-                options: { scale: 0.5, xAlign: 0.7 },
+            await transitions.zoomIn({
+                alias: "zoom-image",
+                component: { value: [imageAlias], options: { scale: 0.5, xAlign: 0.7 } },
             });
             narration.dialogue = {
                 text: "zoomIn should finish aligned at xAlign 0.7. Continue to zoom in an image that is NOT loaded yet.",
@@ -28,9 +28,9 @@ registerTestLabel(
             // loads it, and its destination/pivot must be computed from that size, not from an empty one.
             Assets.add({ alias: lateAlias, src: imageUrl });
             canvas.clear();
-            await transitions.zoomIn("zoom-late-image", {
-                value: [lateAlias],
-                options: { anchor: 0.5, xAlign: 0.5, yAlign: 0.5 },
+            await transitions.zoomIn({
+                alias: "zoom-late-image",
+                component: { value: [lateAlias], options: { anchor: 0.5, xAlign: 0.5, yAlign: 0.5 } },
             });
             narration.dialogue = {
                 text: "zoomIn of a not-yet-loaded image container: it should zoom in and end exactly at the center of the canvas. Continue to replace it with a zoom out of the old one.",
@@ -38,10 +38,9 @@ registerTestLabel(
         },
         async () => {
             await transitions.zoomIn(
-                "zoom-late-image",
                 {
-                    value: [imageAlias],
-                    options: { anchor: 0.5, xAlign: 0.5, yAlign: 0.5 },
+                    alias: "zoom-late-image",
+                    component: { value: [imageAlias], options: { anchor: 0.5, xAlign: 0.5, yAlign: 0.5 } },
                 },
                 { animateOldComponentOut: true },
             );

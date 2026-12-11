@@ -23,7 +23,7 @@ const examples: FilterTransitionExample[] = [
     {
         name: "glitch",
         run: {
-            in: (alias, image) => transitions.glitchIn(alias, image, { duration: 1.2 }),
+            in: (alias, image) => transitions.glitchIn({ alias: alias, component: image }, { duration: 1.2 }),
             out: (alias) => transitions.glitchOut(alias, { duration: 1.2 }),
         },
         looks: {
@@ -36,7 +36,7 @@ const examples: FilterTransitionExample[] = [
     {
         name: "twist",
         run: {
-            in: (alias, image) => transitions.twistIn(alias, image, { duration: 1.5 }),
+            in: (alias, image) => transitions.twistIn({ alias: alias, component: image }, { duration: 1.5 }),
             out: (alias) => transitions.twistOut(alias, { duration: 1.5 }),
         },
         looks: {
@@ -48,7 +48,7 @@ const examples: FilterTransitionExample[] = [
     {
         name: "warp",
         run: {
-            in: (alias, image) => transitions.warpIn(alias, image, { duration: 1.2 }),
+            in: (alias, image) => transitions.warpIn({ alias: alias, component: image }, { duration: 1.2 }),
             out: (alias) => transitions.warpOut(alias, { duration: 1.2 }),
         },
         looks: {
@@ -60,7 +60,7 @@ const examples: FilterTransitionExample[] = [
     {
         name: "ripple",
         run: {
-            in: (alias, image) => transitions.rippleIn(alias, image, { duration: 1.5 }),
+            in: (alias, image) => transitions.rippleIn({ alias: alias, component: image }, { duration: 1.5 }),
             out: (alias) => transitions.rippleOut(alias, { duration: 1.5 }),
         },
         looks: {
@@ -72,7 +72,7 @@ const examples: FilterTransitionExample[] = [
     {
         name: "noise-dissolve",
         run: {
-            in: (alias, image) => transitions.noiseDissolveIn(alias, image, { duration: 1.5 }),
+            in: (alias, image) => transitions.noiseDissolveIn({ alias: alias, component: image }, { duration: 1.5 }),
             out: (alias) => transitions.noiseDissolveOut(alias, { duration: 1.5, edge: "soft" }),
         },
         looks: {
@@ -85,7 +85,7 @@ const examples: FilterTransitionExample[] = [
     {
         name: "tv",
         run: {
-            in: (alias, image) => transitions.tvIn(alias, image, { duration: 0.9 }),
+            in: (alias, image) => transitions.tvIn({ alias: alias, component: image }, { duration: 0.9 }),
             out: (alias) => transitions.tvOut(alias, { duration: 0.9 }),
         },
         looks: {
@@ -97,7 +97,7 @@ const examples: FilterTransitionExample[] = [
     {
         name: "pinch",
         run: {
-            in: (alias, image) => transitions.pinchIn(alias, image, { duration: 1.2 }),
+            in: (alias, image) => transitions.pinchIn({ alias: alias, component: image }, { duration: 1.2 }),
             out: (alias) => transitions.pinchOut(alias, { duration: 1.2 }),
         },
         looks: {

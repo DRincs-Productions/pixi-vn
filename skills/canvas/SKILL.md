@@ -171,10 +171,11 @@ filter animation, spritesheet playback with `AnimatedSprite`, and the AnimatorKi
 The full reference is in **`transitions-effects.md`** in this same skill folder — read it before
 writing a transition or using the built-in effects. In short:
 
-- **Transition helpers** (`showWithDissolve`/`removeWithDissolve`, `showWithFade`/`removeWithFade`,
-  `moveIn`/`moveOut`, `zoomIn`/`zoomOut`, `pushIn`/`pushOut`, plus the generic `transitions.*`
-  reveals: wipe, iris, split, flash, blur, pixelate, ...) all take
-  `(alias, componentOrUrl?, props?, priority?)` and replace whatever is registered under `alias`.
+- **Transition helpers** (`transitions.showWithDissolve`/`removeWithDissolve`, `showWithFade`/`removeWithFade`,
+  `moveIn`/`moveOut`, `zoomIn`/`zoomOut`, `pushIn`/`pushOut`, plus the reveals: wipe, iris, split,
+  flash, blur, pixelate, ...): the entrances take `(target, props?, priority?)`, where `target` is the
+  alias (also used as the asset) or `{ alias, component }`; the exits take `(alias, props?, priority?)`.
+  They replace whatever is registered under `alias`.
   `props.completeOnContinue` (default `true`) finishes the transition when the player advances.
 - **`effects.*`** (e.g. `effects.shakeEffect`) are ready-made articulated animations; the filter-based
   ones (and custom transitions) use `filters.animate` from `@drincs/pixi-vn/filters`.

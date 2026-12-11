@@ -18,19 +18,19 @@ registerTestLabel(
             Assets.add({ alias: imageB, src: imageData("#2f6690") });
             await Assets.load([imageA, imageB]);
             canvas.clear();
-            await transitions.wipeIn("wipe-image", imageA, { duration: 1.5 });
+            await transitions.wipeIn({ alias: "wipe-image", component: imageA }, { duration: 1.5 });
             narration.dialogue = {
                 text: "wipeIn (angle 0): the orange image should sweep in left-to-right. Continue for a diagonal wipe.",
             };
         },
         async () => {
-            await transitions.wipeIn("wipe-image", imageB, { angle: 45, duration: 1.5 });
+            await transitions.wipeIn({ alias: "wipe-image", component: imageB }, { angle: 45, duration: 1.5 });
             narration.dialogue = {
                 text: "wipeIn (angle 45): the blue image should sweep in diagonally. Continue for an inverted wipe.",
             };
         },
         async () => {
-            await transitions.wipeIn("wipe-image", imageA, {
+            await transitions.wipeIn({ alias: "wipe-image", component: imageA }, {
                 angle: 90,
                 invert: true,
                 duration: 1.5,

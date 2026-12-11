@@ -33,3 +33,19 @@ canvas.timeline().sync;
 canvas.timeline().set;
 // @ts-expect-error
 controls?.seek(0.5);
+
+// Entrance transitions: (target, props, priority), target = alias or { alias, component }.
+import { type TransitionTarget, transitions, UPDATE_PRIORITY } from "@drincs/pixi-vn";
+
+const target: TransitionTarget = { alias: "liam", component: "liam-happy" };
+const moved: Promise<string[] | undefined> = transitions.moveIn(target, { id: "intro - moveIn - liam enters", duration: 0.5 });
+void moved;
+void transitions.moveIn("liam", { direction: "left" });
+void transitions.zoomIn({ alias: "cg", component: { value: ["sky", "liam"], options: { xAlign: 0.5 } } });
+void transitions.glitchIn({ alias: "owl" }, { strength: 40 }, UPDATE_PRIORITY.HIGH);
+// The deprecated form still compiles.
+void transitions.moveIn("liam", "liam-happy", { direction: "left" });
+// @ts-expect-error `alias` is required in the object form.
+void transitions.moveIn({ component: "liam-happy" });
+// @ts-expect-error a transition's own props are checked in the 2nd argument.
+void transitions.moveIn("liam", { direction: "diagonal" });

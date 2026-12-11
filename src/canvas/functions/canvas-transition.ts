@@ -45,6 +45,8 @@ import type {
     ShowWithDissolveTransitionProps,
     ShowWithFadeTransitionProps,
     SplitInOutProps,
+    TransitionComponent,
+    TransitionTarget,
     TvInOutProps,
     TwistInOutProps,
     WarpInOutProps,
@@ -56,18 +58,70 @@ import { addImageCointainer } from "./image-container-utility";
 import { addImage } from "./image-utility";
 import { addVideo } from "./video-utility";
 
-type TComponent =
-    | CanvasBaseInterface<any>
-    | string
-    | string[]
-    | {
-          value: string;
-          options: ImageSpriteOptions;
-      }
-    | {
-          value: string[];
-          options: ImageContainerOptions;
-      };
+type TComponent = TransitionComponent;
+
+/** The arguments of an entrance transition: `(target, props, priority)`, or the deprecated `(alias, component, props, priority)`. */
+type TransitionArgs<P> =
+    | [target: TransitionTarget, props?: P, priority?: UPDATE_PRIORITY]
+    | [alias: string, component?: TComponent, props?: P, priority?: UPDATE_PRIORITY];
+
+let transitionDeprecationWarned = false;
+function warnDeprecatedTransition() {
+    if (!transitionDeprecationWarned) {
+        transitionDeprecationWarned = true;
+        logger.warn(
+            "transitions.xIn(alias, component, props, priority) is deprecated: use transitions.xIn({ alias, component }, props, priority), or transitions.xIn(alias, props, priority) when the alias is also the asset.",
+        );
+    }
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    if (typeof value !== "object" || value === null) {
+        return false;
+    }
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
+}
+
+/**
+ * Tells the two forms of an entrance transition apart. The second argument belongs to the deprecated
+ * `(alias, component, props, priority)` form when it is a component: a string, an array, a canvas element
+ * or an `{ value, options }` asset; or when it is left `undefined` and the props follow it.
+ */
+function resolveTransitionArgs<P>(args: TransitionArgs<P>): {
+    alias: string;
+    component: TComponent;
+    props: P | undefined;
+    priority: UPDATE_PRIORITY | undefined;
+} {
+    const [first, second, third, fourth] = args as unknown[];
+    const isLegacy =
+        typeof first === "string" &&
+        (second === undefined
+            ? isPlainObject(third)
+            : typeof second === "string" ||
+              Array.isArray(second) ||
+              !isPlainObject(second) ||
+              ("value" in second && "options" in second));
+    if (isLegacy) {
+        warnDeprecatedTransition();
+        return {
+            alias: first,
+            component: (second as TComponent | undefined) ?? first,
+            props: third as P | undefined,
+            priority: fourth as UPDATE_PRIORITY | undefined,
+        };
+    }
+    const target = first as TransitionTarget;
+    const alias = typeof target === "string" ? target : target.alias;
+    const component = typeof target === "string" ? target : (target.component ?? target.alias);
+    return {
+        alias,
+        component,
+        props: second as P | undefined,
+        priority: third as UPDATE_PRIORITY | undefined,
+    };
+}
 
 export namespace transitions {
     function mapDestination(destination: {
@@ -217,12 +271,28 @@ export namespace transitions {
         return playOut(oldComponentAlias) ?? [];
     }
 
-    /** The props of an `xIn` call that also apply to the `xOut` of the component it replaces. */
+    /**
+     * The props of an `xIn` call that also apply to the `xOut` of the component it replaces. Its
+     * animation gets the secondary `id` `"{id} (old out)"` (see {@link secondaryId}).
+     */
     function oldComponentOutProps<
-        T extends { aliasToRemoveAfter?: unknown; animateOldComponentOut?: boolean },
+        T extends {
+            aliasToRemoveAfter?: unknown;
+            animateOldComponentOut?: boolean;
+            id?: AnimationOptions["id"];
+        },
     >(props: T): Omit<T, "aliasToRemoveAfter" | "animateOldComponentOut"> {
         const { aliasToRemoveAfter, animateOldComponentOut, ...rest } = props;
-        return rest;
+        return { ...rest, id: secondaryId(props.id, "old out") };
+    }
+
+    /**
+     * The `id` of a secondary animation of a transition (the exit of the replaced component, the RGB
+     * split of a glitch, ...). The main animation keeps the `id` of the props, which a tool such as the
+     * Anime.js editor can save; giving the same `id` to several animations would make it reject all of them.
+     */
+    function secondaryId(id: AnimationOptions["id"], role: string): string | undefined {
+        return id === undefined ? undefined : `${id} (${role})`;
     }
 
     function withIds(id: string | undefined, extra: string[]): string[] | undefined {
@@ -261,6 +331,7 @@ export namespace transitions {
             config: FilterTransitionConfig;
             from: number;
             to: number;
+            id?: AnimationOptions["id"];
             duration?: number;
             delay?: number;
             ease?: AnimationOptions["ease"];
@@ -278,6 +349,7 @@ export namespace transitions {
             undefined,
             { value: [args.from, args.to] },
             {
+                id: args.id,
                 duration: args.duration ?? 1,
                 delay: args.delay,
                 ease: args.ease,
@@ -394,25 +466,32 @@ export namespace transitions {
      * Show a image in the canvas with a disolve effect.
      * Disolve effect is a effect that the image is shown with a fade in.
      * If exist a image with the same alias, then the image is replaced and the first image is removed after the effect is done.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If imageUrl is a video, then the {@link VideoSprite} is added to the canvas.
-     * If imageUrl is an array, then the {@link ImageContainer} is added to the canvas.
-     * If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function showWithDissolve(
+    export function showWithDissolve(
+        target: TransitionTarget,
+        props?: ShowWithDissolveTransitionProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `showWithDissolve({ alias, component }, props, priority)`, or `showWithDissolve(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function showWithDissolve(
         alias: string,
         component?: TComponent,
-        props: ShowWithDissolveTransitionProps = {},
+        props?: ShowWithDissolveTransitionProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function showWithDissolve(
+        ...args: TransitionArgs<ShowWithDissolveTransitionProps>
     ): Promise<string[] | undefined> {
+        let { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         let { completeOnContinue = true, tickerIdToResume = [], ...options } = props;
         const res: string[] = [];
-        if (!component) {
-            component = alias;
-        }
         if (typeof tickerIdToResume === "string") {
             tickerIdToResume = [tickerIdToResume];
         }
@@ -447,7 +526,12 @@ export namespace transitions {
         if (oldComponentAlias) {
             const ids = removeWithDissolve(
                 oldComponentAlias,
-                { ...props, autoplay: false, completeOnContinue },
+                {
+                    ...props,
+                    id: secondaryId(props.id, "old out"),
+                    autoplay: false,
+                    completeOnContinue,
+                },
                 priority,
             );
             if (ids) {
@@ -512,32 +596,39 @@ export namespace transitions {
      * Show a image in the canvas with a fade effect.
      * Fade effect is a effect that the image is shown with a fade in.
      * If exist a image with the same alias, the existing image is removed with a fade transition, and after the effect is done, the new image is shown with a fade transition.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If imageUrl is a video, then the {@link VideoSprite} is added to the canvas.
-     * If imageUrl is an array, then the {@link ImageContainer} is added to the canvas.
-     * If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function showWithFade(
+    export function showWithFade(
+        target: TransitionTarget,
+        props?: ShowWithFadeTransitionProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `showWithFade({ alias, component }, props, priority)`, or `showWithFade(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function showWithFade(
         alias: string,
         component?: TComponent,
-        props: ShowWithFadeTransitionProps = {},
+        props?: ShowWithFadeTransitionProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function showWithFade(
+        ...args: TransitionArgs<ShowWithFadeTransitionProps>
     ): Promise<string[] | undefined> {
+        let { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         let { completeOnContinue = true, aliasToRemoveAfter = [], ...options } = props;
         const res: string[] = [];
-        if (!component) {
-            component = alias;
-        }
         if (typeof aliasToRemoveAfter === "string") {
             aliasToRemoveAfter = [aliasToRemoveAfter];
         }
         // check if the alias is already exist
         const oldComponent = canvas.find(alias);
         if (!oldComponent) {
-            return showWithDissolve(alias, component, props, priority);
+            return showWithDissolve({ alias, component }, props, priority);
         }
         const oldComponentAlias = `${alias}_temp_fade`;
         canvas.editAlias(alias, oldComponentAlias);
@@ -572,6 +663,7 @@ export namespace transitions {
                 oldComponentAlias,
                 {
                     ...props,
+                    id: secondaryId(props.id, "old out"),
                     tickerIdToResume: idShow,
                     completeOnContinue,
                 },
@@ -618,20 +710,30 @@ export namespace transitions {
     /**
      * Show a image in the canvas with a move effect. The image is moved from outside the canvas to the x and y position of the image.
      * If there is a/more ticker(s) with the same alias, then the ticker(s) is/are paused.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If imageUrl is a video, then the {@link VideoSprite} is added to the canvas.
-     * If imageUrl is an array, then the {@link ImageContainer} is added to the canvas.
-     * If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function moveIn(
+    export function moveIn(
+        target: TransitionTarget,
+        props?: MoveInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `moveIn({ alias, component }, props, priority)`, or `moveIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function moveIn(
         alias: string,
         component?: TComponent,
-        props: MoveInOutProps = {},
+        props?: MoveInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function moveIn(
+        ...args: TransitionArgs<MoveInOutProps>
     ): Promise<string[] | undefined> {
+        let { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         let {
             direction = "right",
             completeOnContinue = true,
@@ -645,9 +747,6 @@ export namespace transitions {
         let destination:
             | undefined
             | { x: number; y: number; type: "pixel" | "percentage" | "align" };
-        if (!component) {
-            component = alias;
-        }
         if (typeof tickerIdToResume === "string") {
             tickerIdToResume = [tickerIdToResume];
         }
@@ -695,7 +794,14 @@ export namespace transitions {
             if (animateOldComponentOut) {
                 const ids = moveOut(
                     oldComponentAlias,
-                    { ...options, direction, motionBlur, autoplay: false, completeOnContinue },
+                    {
+                        ...options,
+                        id: secondaryId(options.id, "old out"),
+                        direction,
+                        motionBlur,
+                        autoplay: false,
+                        completeOnContinue,
+                    },
                     priority,
                 );
                 if (ids) {
@@ -727,7 +833,7 @@ export namespace transitions {
         const idShow = canvas.animate(
             alias,
             {
-                ...mapDestination(destination) as any,
+                ...(mapDestination(destination) as any),
                 ...options,
                 tickerIdToResume,
                 aliasToRemoveAfter,
@@ -822,20 +928,30 @@ export namespace transitions {
     /**
      * Show a image in the canvas with a zoom effect. The image is zoomed in from the center of the canvas.
      * If there is a/more ticker(s) with the same alias, then the ticker(s) is/are paused.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If imageUrl is a video, then the {@link VideoSprite} is added to the canvas.
-     * If imageUrl is an array, then the {@link ImageContainer} is added to the canvas.
-     * If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function zoomIn(
+    export function zoomIn(
+        target: TransitionTarget,
+        props?: ZoomInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `zoomIn({ alias, component }, props, priority)`, or `zoomIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function zoomIn(
         alias: string,
         component?: TComponent,
-        props: ZoomInOutProps = {},
+        props?: ZoomInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function zoomIn(
+        ...args: TransitionArgs<ZoomInOutProps>
     ): Promise<string[] | undefined> {
+        let { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         let {
             direction = "right",
             completeOnContinue = true,
@@ -848,9 +964,6 @@ export namespace transitions {
         let destination:
             | undefined
             | { x: number; y: number; type: "pixel" | "percentage" | "align" };
-        if (!component) {
-            component = alias;
-        }
         if (typeof tickerIdToResume === "string") {
             tickerIdToResume = [tickerIdToResume];
         }
@@ -907,7 +1020,13 @@ export namespace transitions {
             if (animateOldComponentOut) {
                 const ids = zoomOut(
                     oldComponentAlias,
-                    { ...options, direction, autoplay: false, completeOnContinue },
+                    {
+                        ...options,
+                        id: secondaryId(options.id, "old out"),
+                        direction,
+                        autoplay: false,
+                        completeOnContinue,
+                    },
                     priority,
                 );
                 if (ids) {
@@ -1055,20 +1174,30 @@ export namespace transitions {
     /**
      * Show a image in the canvas with a push effect. The new image is pushed in from the inside of the canvas and the old image is pushed out to the outside of the canvas.
      * If there is a/more ticker(s) with the same alias, then the ticker(s) is/are paused.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If imageUrl is a video, then the {@link VideoSprite} is added to the canvas.
-     * If imageUrl is an array, then the {@link ImageContainer} is added to the canvas.
-     * If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function pushIn(
+    export function pushIn(
+        target: TransitionTarget,
+        props?: PushInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `pushIn({ alias, component }, props, priority)`, or `pushIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function pushIn(
         alias: string,
         component?: TComponent,
-        props: PushInOutProps = {},
+        props?: PushInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function pushIn(
+        ...args: TransitionArgs<PushInOutProps>
     ): Promise<string[] | undefined> {
+        let { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         let {
             direction = "right",
             completeOnContinue = true,
@@ -1082,9 +1211,6 @@ export namespace transitions {
         let destination:
             | undefined
             | { x: number; y: number; type: "pixel" | "percentage" | "align" };
-        if (!component) {
-            component = alias;
-        }
         if (typeof tickerIdToResume === "string") {
             tickerIdToResume = [tickerIdToResume];
         }
@@ -1153,6 +1279,7 @@ export namespace transitions {
             if (animateOldComponentOut) {
                 const ids = pushOut(oldComponentAlias, {
                     ...options,
+                    id: secondaryId(options.id, "old out"),
                     direction,
                     motionBlur,
                     completeOnContinue,
@@ -1168,7 +1295,7 @@ export namespace transitions {
         const idShow = canvas.animate(
             alias,
             {
-                ...mapDestination(destination) as any,
+                ...(mapDestination(destination) as any),
                 ...options,
                 tickerIdToResume,
                 aliasToRemoveAfter,
@@ -1212,21 +1339,32 @@ export namespace transitions {
      * Show a image in the canvas with a wipe effect: the image is progressively revealed by a moving
      * boundary. The direction/angle and inversion are all configurable, so the same primitive can
      * produce horizontal, vertical, or diagonal reveals - see {@link WipeInOutProps}.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If imageUrl is a video, then the {@link VideoSprite} is added to the canvas.
-     * If imageUrl is an array, then the {@link ImageContainer} is added to the canvas.
-     * If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function wipeIn(
+    export function wipeIn(
+        target: TransitionTarget,
+        props?: WipeInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `wipeIn({ alias, component }, props, priority)`, or `wipeIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function wipeIn(
         alias: string,
         component?: TComponent,
-        props: WipeInOutProps = {},
+        props?: WipeInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function wipeIn(
+        ...args: TransitionArgs<WipeInOutProps>
     ): Promise<string[] | undefined> {
+        const { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         const {
+            id: animationId,
             angle,
             direction = "right",
             invert = false,
@@ -1237,9 +1375,6 @@ export namespace transitions {
             animateOldComponentOut = true,
         } = props;
         let { aliasToRemoveAfter = [] } = props;
-        if (!component) {
-            component = alias;
-        }
         if (typeof aliasToRemoveAfter === "string") {
             aliasToRemoveAfter = [aliasToRemoveAfter];
         }
@@ -1278,6 +1413,7 @@ export namespace transitions {
             alias,
             {
                 config,
+                id: animationId,
                 from: 0,
                 to: 1,
                 duration,
@@ -1305,6 +1441,7 @@ export namespace transitions {
         priority?: UPDATE_PRIORITY,
     ): string[] | undefined {
         const {
+            id: animationId,
             angle,
             direction = "right",
             invert = false,
@@ -1333,6 +1470,7 @@ export namespace transitions {
             alias,
             {
                 config,
+                id: animationId,
                 from: 1,
                 to: 0,
                 duration,
@@ -1352,21 +1490,32 @@ export namespace transitions {
      * Show a image in the canvas with an iris effect: the image is progressively revealed by an
      * expanding radial mask. Moving {@link IrisInOutProps.origin} off-center makes the same primitive
      * useful as a focus/reveal effect (e.g. centered on a character).
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If imageUrl is a video, then the {@link VideoSprite} is added to the canvas.
-     * If imageUrl is an array, then the {@link ImageContainer} is added to the canvas.
-     * If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function irisIn(
+    export function irisIn(
+        target: TransitionTarget,
+        props?: IrisInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `irisIn({ alias, component }, props, priority)`, or `irisIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function irisIn(
         alias: string,
         component?: TComponent,
-        props: IrisInOutProps = {},
+        props?: IrisInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function irisIn(
+        ...args: TransitionArgs<IrisInOutProps>
     ): Promise<string[] | undefined> {
+        const { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         const {
+            id: animationId,
             origin = {},
             aspect = 1,
             invert = false,
@@ -1378,9 +1527,6 @@ export namespace transitions {
             direction = "expand",
         } = props;
         let { aliasToRemoveAfter = [] } = props;
-        if (!component) {
-            component = alias;
-        }
         if (typeof aliasToRemoveAfter === "string") {
             aliasToRemoveAfter = [aliasToRemoveAfter];
         }
@@ -1422,6 +1568,7 @@ export namespace transitions {
             alias,
             {
                 config,
+                id: animationId,
                 from: direction === "contract" ? 1 : 0,
                 to: direction === "contract" ? 0 : 1,
                 duration,
@@ -1449,6 +1596,7 @@ export namespace transitions {
         priority?: UPDATE_PRIORITY,
     ): string[] | undefined {
         const {
+            id: animationId,
             origin = {},
             aspect = 1,
             invert = false,
@@ -1481,6 +1629,7 @@ export namespace transitions {
             alias,
             {
                 config,
+                id: animationId,
                 from: direction === "contract" ? 0 : 1,
                 to: direction === "contract" ? 1 : 0,
                 duration,
@@ -1501,21 +1650,32 @@ export namespace transitions {
      * progressively reveal the image, meeting at the split line once fully shown. With
      * `direction: "outward"`, the reveal grows from the split line towards the edges instead.
      * During replacement, the old component's conceal follows the new component's reveal.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If imageUrl is a video, then the {@link VideoSprite} is added to the canvas.
-     * If imageUrl is an array, then the {@link ImageContainer} is added to the canvas.
-     * If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function splitIn(
+    export function splitIn(
+        target: TransitionTarget,
+        props?: SplitInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `splitIn({ alias, component }, props, priority)`, or `splitIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function splitIn(
         alias: string,
         component?: TComponent,
-        props: SplitInOutProps = {},
+        props?: SplitInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function splitIn(
+        ...args: TransitionArgs<SplitInOutProps>
     ): Promise<string[] | undefined> {
+        const { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         const {
+            id: animationId,
             orientation = "vertical",
             direction = "inward",
             origin = 0.5,
@@ -1527,9 +1687,6 @@ export namespace transitions {
             animateOldComponentOut = true,
         } = props;
         let { aliasToRemoveAfter = [] } = props;
-        if (!component) {
-            component = alias;
-        }
         if (typeof aliasToRemoveAfter === "string") {
             aliasToRemoveAfter = [aliasToRemoveAfter];
         }
@@ -1570,6 +1727,7 @@ export namespace transitions {
             alias,
             {
                 config,
+                id: animationId,
                 from: 0,
                 to: 1,
                 duration,
@@ -1598,6 +1756,7 @@ export namespace transitions {
         priority?: UPDATE_PRIORITY,
     ): string[] | undefined {
         const {
+            id: animationId,
             orientation = "vertical",
             direction = "inward",
             origin = 0.5,
@@ -1629,6 +1788,7 @@ export namespace transitions {
             alias,
             {
                 config,
+                id: animationId,
                 from: 1,
                 to: 0,
                 duration,
@@ -1648,21 +1808,32 @@ export namespace transitions {
      * Show a image in the canvas with a blur effect: the image appears already blurred and sharpens
      * into focus. A generic blur, not a "dream"/"flashback" transition specifically - combine it with
      * {@link showWithFade} for that recipe. See {@link BlurInOutProps}.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If imageUrl is a video, then the {@link VideoSprite} is added to the canvas.
-     * If imageUrl is an array, then the {@link ImageContainer} is added to the canvas.
-     * If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function blurIn(
+    export function blurIn(
+        target: TransitionTarget,
+        props?: BlurInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `blurIn({ alias, component }, props, priority)`, or `blurIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function blurIn(
         alias: string,
         component?: TComponent,
-        props: BlurInOutProps = {},
+        props?: BlurInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function blurIn(
+        ...args: TransitionArgs<BlurInOutProps>
     ): Promise<string[] | undefined> {
+        const { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         const {
+            id: animationId,
             strength = 32,
             quality = 4,
             duration,
@@ -1673,9 +1844,6 @@ export namespace transitions {
             animateOldComponentOut = true,
         } = props;
         let { aliasToRemoveAfter = [] } = props;
-        if (!component) {
-            component = alias;
-        }
         if (typeof aliasToRemoveAfter === "string") {
             aliasToRemoveAfter = [aliasToRemoveAfter];
         }
@@ -1706,7 +1874,14 @@ export namespace transitions {
             newComponent,
             filter,
             { strength: [strength, 0] },
-            { duration: resolvedDuration, delay, ease, completeOnContinue, aliasToRemoveAfter },
+            {
+                id: animationId,
+                duration: resolvedDuration,
+                delay,
+                ease,
+                completeOnContinue,
+                aliasToRemoveAfter,
+            },
             priority,
         );
         return withIds(id, oldOut);
@@ -1726,6 +1901,7 @@ export namespace transitions {
         priority?: UPDATE_PRIORITY,
     ): string[] | undefined {
         const {
+            id: animationId,
             strength = 32,
             quality = 4,
             duration,
@@ -1754,7 +1930,14 @@ export namespace transitions {
             component,
             filter,
             { strength: [0, strength] },
-            { duration: resolvedDuration, delay, ease, completeOnContinue, aliasToRemoveAfter },
+            {
+                id: animationId,
+                duration: resolvedDuration,
+                delay,
+                ease,
+                completeOnContinue,
+                aliasToRemoveAfter,
+            },
             priority,
         );
         if (id) {
@@ -1766,21 +1949,32 @@ export namespace transitions {
      * Show a image in the canvas with a pixelate effect: the image appears pixelated and resolves into
      * focus. Useful for retro effects, digital transitions, censorship/stylization, or scene changes -
      * not only "glitch" scenes. See {@link PixelateInOutProps}.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If imageUrl is a video, then the {@link VideoSprite} is added to the canvas.
-     * If imageUrl is an array, then the {@link ImageContainer} is added to the canvas.
-     * If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function pixelateIn(
+    export function pixelateIn(
+        target: TransitionTarget,
+        props?: PixelateInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `pixelateIn({ alias, component }, props, priority)`, or `pixelateIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function pixelateIn(
         alias: string,
         component?: TComponent,
-        props: PixelateInOutProps = {},
+        props?: PixelateInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function pixelateIn(
+        ...args: TransitionArgs<PixelateInOutProps>
     ): Promise<string[] | undefined> {
+        const { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         const {
+            id: animationId,
             pixelSize = 32,
             direction = "up-left",
             duration,
@@ -1791,9 +1985,6 @@ export namespace transitions {
             animateOldComponentOut = true,
         } = props;
         let { aliasToRemoveAfter = [] } = props;
-        if (!component) {
-            component = alias;
-        }
         if (typeof aliasToRemoveAfter === "string") {
             aliasToRemoveAfter = [aliasToRemoveAfter];
         }
@@ -1825,7 +2016,14 @@ export namespace transitions {
             newComponent,
             filter,
             keyframes,
-            { duration: resolvedDuration, delay, ease, completeOnContinue, aliasToRemoveAfter },
+            {
+                id: animationId,
+                duration: resolvedDuration,
+                delay,
+                ease,
+                completeOnContinue,
+                aliasToRemoveAfter,
+            },
             priority,
         );
         return withIds(id, oldOut);
@@ -1845,6 +2043,7 @@ export namespace transitions {
         priority?: UPDATE_PRIORITY,
     ): string[] | undefined {
         const {
+            id: animationId,
             pixelSize = 32,
             direction = "up-left",
             duration,
@@ -1874,7 +2073,14 @@ export namespace transitions {
             component,
             filter,
             keyframes,
-            { duration: resolvedDuration, delay, ease, completeOnContinue, aliasToRemoveAfter },
+            {
+                id: animationId,
+                duration: resolvedDuration,
+                delay,
+                ease,
+                completeOnContinue,
+                aliasToRemoveAfter,
+            },
             priority,
         );
         if (id) {
@@ -1912,20 +2118,30 @@ export namespace transitions {
      * `color` first, is swapped for the new content at the exact moment the screen is a solid `color`
      * (so the content change itself is invisible), and the new content then fades back down from `color`
      * to normal - see {@link flashReplace}.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If imageUrl is a video, then the {@link VideoSprite} is added to the canvas.
-     * If imageUrl is an array, then the {@link ImageContainer} is added to the canvas.
-     * If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function flashIn(
+    export function flashIn(
+        target: TransitionTarget,
+        props?: FlashInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `flashIn({ alias, component }, props, priority)`, or `flashIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function flashIn(
         alias: string,
         component?: TComponent,
-        props: FlashInOutProps = {},
+        props?: FlashInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function flashIn(
+        ...args: TransitionArgs<FlashInOutProps>
     ): Promise<string[] | undefined> {
+        const { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         const {
             color = 0xffffff,
             maxAlpha = 1,
@@ -1936,9 +2152,6 @@ export namespace transitions {
             fadeComponent = true,
             ...rest
         } = props;
-        if (!component) {
-            component = alias;
-        }
         const existingComponent = canvas.find(alias);
         if (existingComponent) {
             // `flashReplace` never needs `fadeComponent`: both sides are already hidden under a solid
@@ -2075,6 +2288,7 @@ export namespace transitions {
             filter,
             { alpha: values },
             {
+                id: options.rest.id,
                 duration: total,
                 times,
                 delay: options.rest.delay,
@@ -2142,6 +2356,7 @@ export namespace transitions {
         const duration = upDuration + options.fadeDuration;
         const swapTime = upDuration / duration;
         const timing = {
+            id: options.rest.id,
             duration,
             delay: options.rest.delay,
             ease: options.rest.ease,
@@ -2154,6 +2369,7 @@ export namespace transitions {
             { alpha: [...values, options.maxAlpha] },
             {
                 ...timing,
+                id: secondaryId(timing.id, "old out"),
                 times: [...times.map((time) => time * swapTime), 1],
                 aliasToRemoveAfter: [oldComponentAlias],
             },
@@ -2240,6 +2456,8 @@ export namespace transitions {
 
     /** Timing shared by every ticker of one filter-based transition (see {@link filterTransitionIn}). */
     interface FilterTransitionTiming {
+        /** Forwarded to Anime.js as the animation's `id`. */
+        id?: AnimationOptions["id"];
         duration: number;
         delay?: number;
         ease?: AnimationOptions["ease"];
@@ -2275,6 +2493,7 @@ export namespace transitions {
         sequential: boolean = false,
     ): Promise<string[] | undefined> {
         const {
+            id,
             duration,
             delay,
             ease,
@@ -2338,7 +2557,7 @@ export namespace transitions {
         return collectTickerIds([
             ...attach(
                 newComponent,
-                { duration: resolvedDuration, delay: resolvedDelay, ease, completeOnContinue },
+                { id, duration: resolvedDuration, delay: resolvedDelay, ease, completeOnContinue },
                 aliasToRemoveAfter,
             ),
             ...oldOut,
@@ -2359,6 +2578,7 @@ export namespace transitions {
         attach: AttachFilterTransition,
     ): string[] | undefined {
         const {
+            id,
             duration,
             delay,
             ease,
@@ -2389,7 +2609,7 @@ export namespace transitions {
         return collectTickerIds(
             attach(
                 component,
-                { duration: resolvedDuration, delay, ease, completeOnContinue },
+                { id, duration: resolvedDuration, delay, ease, completeOnContinue },
                 aliasToRemoveAfter,
             ),
         );
@@ -2448,7 +2668,7 @@ export namespace transitions {
                     component,
                     split,
                     { redX: envelope, blueX: envelope.map((v) => -v) },
-                    args,
+                    { ...args, id: secondaryId(args.id, "rgb split") },
                     priority,
                 ),
             );
@@ -2461,18 +2681,30 @@ export namespace transitions {
      * digital-corruption slices with red/blue fringing, which settle as it appears. See
      * {@link GlitchInOutProps}.
      * When replacing an existing component, waits for its out animation before starting the entrance.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function glitchIn(
+    export function glitchIn(
+        target: TransitionTarget,
+        props?: GlitchInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `glitchIn({ alias, component }, props, priority)`, or `glitchIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function glitchIn(
         alias: string,
         component?: TComponent,
-        props: GlitchInOutProps = {},
+        props?: GlitchInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function glitchIn(
+        ...args: TransitionArgs<GlitchInOutProps>
     ): Promise<string[] | undefined> {
+        const { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         return filterTransitionIn(
             alias,
             component,
@@ -2552,18 +2784,30 @@ export namespace transitions {
     /**
      * Show a image in the canvas with a twist effect: the image unwinds out of a swirl, like coming
      * through a vortex or portal. See {@link TwistInOutProps}.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function twistIn(
+    export function twistIn(
+        target: TransitionTarget,
+        props?: TwistInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `twistIn({ alias, component }, props, priority)`, or `twistIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function twistIn(
         alias: string,
         component?: TComponent,
-        props: TwistInOutProps = {},
+        props?: TwistInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function twistIn(
+        ...args: TransitionArgs<TwistInOutProps>
     ): Promise<string[] | undefined> {
+        const { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         return filterTransitionIn(
             alias,
             component,
@@ -2645,18 +2889,30 @@ export namespace transitions {
      * Show a image in the canvas with a warp effect: the image arrives out of radial zoom-blur streaks,
      * like dropping out of hyperspace. See {@link WarpInOutProps}.
      * When replacing an existing component, waits for its out animation before starting the entrance.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function warpIn(
+    export function warpIn(
+        target: TransitionTarget,
+        props?: WarpInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `warpIn({ alias, component }, props, priority)`, or `warpIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function warpIn(
         alias: string,
         component?: TComponent,
-        props: WarpInOutProps = {},
+        props?: WarpInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function warpIn(
+        ...args: TransitionArgs<WarpInOutProps>
     ): Promise<string[] | undefined> {
+        const { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         return filterTransitionIn(
             alias,
             component,
@@ -2735,18 +2991,30 @@ export namespace transitions {
      * Show a image in the canvas with a ripple effect: the image fades in through a ring of water-like
      * distortion spreading outward from an origin point - for dreams, magic or memories. See
      * {@link RippleInOutProps}.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function rippleIn(
+    export function rippleIn(
+        target: TransitionTarget,
+        props?: RippleInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `rippleIn({ alias, component }, props, priority)`, or `rippleIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function rippleIn(
         alias: string,
         component?: TComponent,
-        props: RippleInOutProps = {},
+        props?: RippleInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function rippleIn(
+        ...args: TransitionArgs<RippleInOutProps>
     ): Promise<string[] | undefined> {
+        const { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         return filterTransitionIn(
             alias,
             component,
@@ -2824,18 +3092,30 @@ export namespace transitions {
      * Show a image in the canvas with a noise dissolve: the image appears in organic, noise-shaped
      * blotches (or a cloudy fade with `edge: "soft"`) - the classic visual-novel image dissolve. See
      * {@link NoiseDissolveInOutProps}.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function noiseDissolveIn(
+    export function noiseDissolveIn(
+        target: TransitionTarget,
+        props?: NoiseDissolveInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `noiseDissolveIn({ alias, component }, props, priority)`, or `noiseDissolveIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function noiseDissolveIn(
         alias: string,
         component?: TComponent,
-        props: NoiseDissolveInOutProps = {},
+        props?: NoiseDissolveInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function noiseDissolveIn(
+        ...args: TransitionArgs<NoiseDissolveInOutProps>
     ): Promise<string[] | undefined> {
+        const { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         return filterTransitionIn(
             alias,
             component,
@@ -2893,6 +3173,7 @@ export namespace transitions {
                 alias,
                 {
                     ...timedKeyframes({ scaleX, scaleY }, times, timing.duration),
+                    id: timing.id,
                     duration: timing.duration,
                     delay: timing.delay,
                     ease: timing.ease,
@@ -2906,7 +3187,7 @@ export namespace transitions {
                 component,
                 new filters.AdjustmentFilter({ brightness: glow[0] }),
                 { brightness: glow },
-                { ...timing, times },
+                { ...timing, id: secondaryId(timing.id, "glow"), times },
                 priority,
             ),
         ];
@@ -2924,7 +3205,7 @@ export namespace transitions {
                         noise: lines[0],
                     }),
                     { lineContrast: lines, noise: lines },
-                    { ...timing, times },
+                    { ...timing, id: secondaryId(timing.id, "scanlines"), times },
                     priority,
                 ),
             );
@@ -2937,18 +3218,30 @@ export namespace transitions {
      * horizontal line, which then opens up into the full image, with CRT scanlines. The scale animates
      * around the component's own anchor/pivot, so a centered anchor looks best. See
      * {@link TvInOutProps}.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function tvIn(
+    export function tvIn(
+        target: TransitionTarget,
+        props?: TvInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `tvIn({ alias, component }, props, priority)`, or `tvIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function tvIn(
         alias: string,
         component?: TComponent,
-        props: TvInOutProps = {},
+        props?: TvInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function tvIn(
+        ...args: TransitionArgs<TvInOutProps>
     ): Promise<string[] | undefined> {
+        const { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         return filterTransitionIn(
             alias,
             component,
@@ -3025,18 +3318,30 @@ export namespace transitions {
     /**
      * Show a image in the canvas with a pinch effect: the image emerges from a single point, deforming
      * outward as it settles (or puffs out of it with `mode: "bulge"`). See {@link PinchInOutProps}.
-     * @param alias The unique alias of the image. You can use this alias to refer to this image
-     * @param component The imageUrl, array of imageUrl or the canvas component. If you don't provide the component, then the alias is used as the url.
+     * @param target The alias of the canvas element, which is also the asset to show, or `{ alias, component }` to show a different asset (an asset alias or URL, an array of them for an {@link ImageContainer}, or an existing canvas element) under that alias. A video URL adds a {@link VideoSprite}.
      * @param props The properties of the effect
      * @param priority The priority of the effect
      * @returns A promise that contains the ids of the tickers that are used in the effect. The promise is resolved when the image is loaded.
      */
-    export async function pinchIn(
+    export function pinchIn(
+        target: TransitionTarget,
+        props?: PinchInOutProps,
+        priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    /**
+     * @deprecated Use `pinchIn({ alias, component }, props, priority)`, or `pinchIn(alias, props, priority)`
+     * when the alias is also the asset.
+     */
+    export function pinchIn(
         alias: string,
         component?: TComponent,
-        props: PinchInOutProps = {},
+        props?: PinchInOutProps,
         priority?: UPDATE_PRIORITY,
+    ): Promise<string[] | undefined>;
+    export async function pinchIn(
+        ...args: TransitionArgs<PinchInOutProps>
     ): Promise<string[] | undefined> {
+        const { alias, component, props = {}, priority } = resolveTransitionArgs(args);
         return filterTransitionIn(
             alias,
             component,

@@ -8,7 +8,7 @@ import {
     shockwaveTravel,
     zoomBlurPadding,
 } from "@tickers/utility/filter-effect-utility";
-import { canvas, transitions, type CanvasBaseInterface } from "../src/canvas";
+import { canvas, effects, transitions, type CanvasBaseInterface } from "../src/canvas";
 import { filters } from "../src/filters";
 import { splitTimedKeyframes } from "./helpers/timed-keyframes";
 import {
@@ -403,5 +403,54 @@ describe("motionBlur on move/push", () => {
         const { animateFilter } = spyOnTransition(createSprite());
         expect(transitions.moveOut("alias", { direction: "right" })).toEqual(["canvas-ticker"]);
         expect(animateFilter).not.toHaveBeenCalled();
+    });
+});
+
+describe("the id option: the main animation keeps it, the others get a derived one", () => {
+    const id = "intro - test - owl";
+    const idsOf = (spy: ReturnType<typeof spyOnTransition>["animateFilter"]) =>
+        filterCalls(spy).map((call) => call[3].id);
+
+    test.each([
+        ["glitchIn", () => transitions.glitchIn({ alias: "alias", component: createSprite() }, { id }), [id, `${id} (rgb split)`]],
+        ["blurIn", () => transitions.blurIn({ alias: "alias", component: createSprite() }, { id }), [id]],
+        ["pixelateIn", () => transitions.pixelateIn({ alias: "alias", component: createSprite() }, { id }), [id]],
+        ["wipeIn", () => transitions.wipeIn({ alias: "alias", component: createSprite() }, { id }), [id]],
+        ["irisIn", () => transitions.irisIn({ alias: "alias", component: createSprite() }, { id }), [id]],
+        ["flashIn", () => transitions.flashIn({ alias: "alias", component: createSprite() }, { id }), [id]],
+        ["tvIn", () => transitions.tvIn({ alias: "alias", component: createSprite() }, { id }), [`${id} (glow)`, `${id} (scanlines)`]],
+    ] as const)("%s", async (_name, run, expected) => {
+        const { animateFilter } = spyOnTransition(undefined);
+        await run();
+        expect(idsOf(animateFilter)).toEqual(expected);
+    });
+
+    test.each([
+        ["glitchOut", () => transitions.glitchOut("alias", { id }), [id, `${id} (rgb split)`]],
+        ["wipeOut", () => transitions.wipeOut("alias", { id }), [id]],
+        ["blurOut", () => transitions.blurOut("alias", { id }), [id]],
+    ] as const)("%s", async (_name, run, expected) => {
+        const { animateFilter } = spyOnTransition(createSprite());
+        await run();
+        expect(idsOf(animateFilter)).toEqual(expected);
+    });
+
+    test("tvIn: the scale animation is the main one", async () => {
+        const { animate } = spyOnTransition(undefined);
+        await transitions.tvIn({ alias: "alias", component: createSprite() }, { id });
+        expect(animate.mock.calls.map((call) => animateCall(call).options.id)).toContain(id);
+    });
+
+    test("glitchEffect", async () => {
+        const { animateFilter } = spyOnTransition(createSprite());
+        await effects.glitchEffect("alias", { id });
+        expect(idsOf(animateFilter)).toEqual([id, `${id} (rgb split)`]);
+    });
+
+    test("without an id, no animation gets one", async () => {
+        const { animate, animateFilter } = spyOnTransition(undefined);
+        await transitions.glitchIn({ alias: "alias", component: createSprite() }, { duration: 1 });
+        expect(idsOf(animateFilter)).toEqual([undefined, undefined]);
+        expect(animate.mock.calls.map((call) => animateCall(call).options.id)).toEqual([undefined]);
     });
 });

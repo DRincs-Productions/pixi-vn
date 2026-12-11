@@ -1,7 +1,7 @@
 import { default as PIXI } from "@drincs/pixi-vn/pixi.js";
 import { engine } from "animejs";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { canvas } from "../src/canvas";
+import { canvas, effects } from "../src/canvas";
 import { timedKeyframes } from "../src/canvas/functions/keyframe-utility";
 import { filters } from "../src/filters";
 import RegisteredTickers from "../src/tickers/decorators/RegisteredTickers";
@@ -1117,5 +1117,30 @@ describe("save and restore (sequences and filters)", () => {
         advance(600);
         expect((elements.a as any).filters).toBeNull();
         expect(destroy).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("effects with relative keyframes, on the real engine", () => {
+    test.each([
+        ["swayEffect", () => effects.swayEffect("fox", { duration: 1 }), "x"],
+        ["nodEffect", () => effects.nodEffect("fox", { duration: 1, axis: "vertical" }), "y"],
+        ["punchEffect", () => effects.punchEffect("fox", { duration: 1 }), "scaleX"],
+    ] as const)("%s moves the element from where it is and brings it back", async (_name, run, property) => {
+        const { advance } = useManualDriver();
+        const fox = new PIXI.Sprite(PIXI.Texture.WHITE);
+        fox.position.set(400, 300);
+        fox.scale.set(2, 2);
+        (elements as any).fox = fox;
+        const read = () => (property === "scaleX" ? fox.scale.x : property === "x" ? fox.x : fox.y);
+        const from = read();
+        await run();
+        const seen: number[] = [];
+        for (let i = 0; i < 10; i++) {
+            advance(100);
+            seen.push(read());
+        }
+        advance(500);
+        expect(seen.some((value) => Math.abs(value - from) > 0.01)).toBe(true);
+        expect(read()).toBeCloseTo(from, 6);
     });
 });
