@@ -33,7 +33,7 @@ jobs:
       - name: setup bun
         uses: oven-sh/setup-bun@v2
 
-      - uses: actions/setup-node@v3
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
       - run: npm install -g npm@11
@@ -50,7 +50,7 @@ jobs:
       - name: setup bun
         uses: oven-sh/setup-bun@v2
 
-      - uses: actions/setup-node@v3
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org/
@@ -128,7 +128,7 @@ jobs:
         uses: oven-sh/setup-bun@v2
 
       - name: Setup Node
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
