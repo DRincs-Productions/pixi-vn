@@ -172,15 +172,16 @@ npx skills@latest add DRincs-Productions/pixi-vn@latest --skill '*' --agent univ
 
 Available skills:
 
-- `pixi-vn` — the index/entry point of the skill set: skill map, installing the package and initializing the `Game`
-- `pixi-vn-assets` — local vs. online assets, the manifest/bundle/alias system, and loading strategy
-- `pixi-vn-canvas` — images, sprites, text, video, transitions and effects
-- `pixi-vn-characters` — defining and registering characters
-- `pixi-vn-history` — going back/rewinding and reading the narration backlog
-- `pixi-vn-narration` — labels, dialogue and choices
-- `pixi-vn-saves` — exporting/restoring game state and persisting save files
-- `pixi-vn-sound` — music, sound effects and audio channels
-- `pixi-vn-storage` — game variables, flags and stored classes
-- `pixi-vn-testing` — driving/inspecting a running game from an AI agent or script via `Game.testing`, for automated play-testing
-- `pixi-vn-ui` — mounting HTML/PixiJS UI layers over the canvas, screen navigation, theming, and connecting UI to storage
-- `pixi-vn-migration` — upgrading an existing project to the current version
+- [pixi-vn](skills/getting-started/SKILL.md) — the index/entry point of the skill set: skill map, installing the package and initializing the `Game`
+- [pixi-vn-assets](skills/assets/SKILL.md) — local vs. online assets, the manifest/bundle/alias system, and loading strategy
+- [pixi-vn-canvas](skills/canvas/SKILL.md) — images, sprites, text, video, transitions and effects
+- [pixi-vn-characters](skills/characters/SKILL.md) — defining and registering characters
+- [pixi-vn-history](skills/history/SKILL.md) — going back/rewinding and reading the narration backlog
+- [pixi-vn-narration](skills/narration/SKILL.md) — labels, dialogue and choices
+- [pixi-vn-saves](skills/saves/SKILL.md) — exporting/restoring game state and persisting save files
+- [pixi-vn-sound](skills/sound/SKILL.md) — music, sound effects and audio channels
+- [pixi-vn-storage](skills/storage/SKILL.md) — game variables, flags and stored classes
+- [pixi-vn-testing](skills/testing/SKILL.md) — driving/inspecting a running game from an AI agent or script via `Game.testing`, for automated play-testing
+- [pixi-vn-ui](skills/ui/SKILL.md) — mounting HTML/PixiJS UI layers over the canvas, screen navigation, theming, and connecting UI to storage
+- [pixi-vn-minigames](skills/minigames/SKILL.md) — minigames on their own PixiJS layer via the `useMinigame` lifecycle hook
+- [pixi-vn-migration](skills/migration/SKILL.md) — upgrading an existing project to the current version
