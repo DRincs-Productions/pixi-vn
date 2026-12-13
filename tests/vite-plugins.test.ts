@@ -880,13 +880,13 @@ describe("vitePluginPixivn – dev-server state sync (regression)", () => {
     });
 });
 
-describe("vitePluginPixivn buildStart (build mode)", () => {
+describe("vitePluginPixivn configResolved (build mode)", () => {
     afterEach(() => {
         capturedTempServerConfig = undefined;
     });
 
     test("forwards the project's resolved alias config to the temp SSR server", async () => {
-        // Regression test: `buildStart` (build mode) loads content via a bare `createServer()`
+        // Regression test: `configResolved` (build mode) loads content via a bare `createServer()`
         // call with `configFile: false`. Without forwarding `resolve` from the real
         // `resolvedConfig`, that temp server has no idea how to resolve path aliases (e.g. `@/`
         // from `resolve.tsconfigPaths` or a manual `resolve.alias`) — so any content file using
@@ -894,15 +894,39 @@ describe("vitePluginPixivn buildStart (build mode)", () => {
         // file ends up badly incomplete, breaking `vite build` / `tsc -b`.
         const fakeResolve = { alias: [{ find: "@", replacement: "/fake/src" }] };
         const plugin: any = vitePluginPixivn({ content: "./src/content/index.ts" });
-        plugin.configResolved({
+        await plugin.configResolved({
             root: tmpdir(),
             command: "build",
             resolve: fakeResolve,
             logger: { info() {}, error() {}, warn() {} },
         });
 
-        await plugin.buildStart();
-
         expect(capturedTempServerConfig?.resolve).toBe(fakeResolve);
+    });
+
+    test("external labels synced before content loads do not overwrite the keys file with partial ids", async () => {
+        // Regression test: `vitePluginInk` syncs its labels from its own `configResolved`, while
+        // this plugin is still loading content. Writing the keys file at that point produced a
+        // file with only the Ink labels (no characters, TS labels, bundles or asset aliases),
+        // which `vite-plugin-checker` then type-checked, failing `vite build`.
+        const tmpDir = join(tmpdir(), `pixi-vn-test-${Date.now()}`);
+        mkdirSync(tmpDir, { recursive: true });
+        const typeFilePath = join(tmpDir, "pixi-vn.keys.gen.ts");
+        writeFileSync(typeFilePath, "// previous full keys file", "utf-8");
+        try {
+            const plugin: any = vitePluginPixivn({ content: "./src/content/index.ts", typeFilePath });
+            const loading = plugin.configResolved({
+                root: tmpDir,
+                command: "build",
+                logger: { info() {}, error() {}, warn() {} },
+            });
+            plugin.api.setExternalLabels("ink", ["inkLabel"]);
+            expect(readFileSync(typeFilePath, "utf-8")).toBe("// previous full keys file");
+
+            await loading;
+            expect(readFileSync(typeFilePath, "utf-8")).toContain(`"inkLabel": never`);
+        } finally {
+            rmSync(tmpDir, { recursive: true, force: true });
+        }
     });
 });

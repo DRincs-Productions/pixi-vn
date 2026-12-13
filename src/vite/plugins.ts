@@ -419,11 +419,23 @@ export function vitePluginPixivn(options?: VitePluginPixivnOptions): Plugin {
 
     let contentLoadedResolve!: () => void;
     /**
+     * `false` until the first content load has finished. Until then, the registries are still
+     * empty, so a keys file written on behalf of an external provider (e.g. `vitePluginInk`
+     * syncing its labels from its own `configResolved`) would contain only that provider's ids
+     * and drop every character, TS label, bundle and asset alias — which a type checker running
+     * in the meantime then reports as errors. External updates are stored and included in the
+     * first full write instead.
+     */
+    let initialContentLoaded = false;
+    /**
      * Resolves once all content modules specified by the plugin options have been
      * loaded server-side.  `vitePluginInk` awaits this before compiling JSON files.
      */
     const contentLoaded = new Promise<void>((resolve) => {
-        contentLoadedResolve = resolve;
+        contentLoadedResolve = () => {
+            initialContentLoaded = true;
+            resolve();
+        };
     });
 
     const allPatterns = [
@@ -779,8 +791,15 @@ export function vitePluginPixivn(options?: VitePluginPixivnOptions): Plugin {
         const failedFiles = await loadFilesInPhases(ssrLoadModule, root);
         await readSsrState(ssrLoadModule, failedFiles);
         await refreshAssetsManifest(ssrLoadModule);
+        initialContentLoaded = true; // write the full keys file below, external ids included
         tryGenerateKeysFile();
         contentLoadedResolve();
+    }
+
+    /** Regenerates the keys file for an external update, unless the first content load is still pending. */
+    function onExternalUpdate(): void {
+        if (initialContentLoaded) tryGenerateKeysFile();
+        else syncState();
     }
 
     async function reloadContent(server: ViteDevServer): Promise<void> {
@@ -904,7 +923,7 @@ export function vitePluginPixivn(options?: VitePluginPixivnOptions): Plugin {
              */
             setExternalLabels(providerId: string, labels: string[]): void {
                 externalLabels.set(providerId, labels);
-                tryGenerateKeysFile();
+                onExternalUpdate();
             },
             /**
              * Removes all label IDs that were previously registered for the given provider.
@@ -916,7 +935,7 @@ export function vitePluginPixivn(options?: VitePluginPixivnOptions): Plugin {
              */
             clearExternalLabels(providerId: string): void {
                 externalLabels.delete(providerId);
-                tryGenerateKeysFile();
+                onExternalUpdate();
             },
             /**
              * Registers (or replaces) the PIXI.js assets manifest, regenerating the keys file
@@ -935,7 +954,7 @@ export function vitePluginPixivn(options?: VitePluginPixivnOptions): Plugin {
             setAssetsManifest(manifest: AssetsManifest): void {
                 currentAssetsManifest = manifest;
                 state.manifest = manifest;
-                tryGenerateKeysFile();
+                onExternalUpdate();
             },
         },
 
@@ -1010,7 +1029,7 @@ export function vitePluginPixivn(options?: VitePluginPixivnOptions): Plugin {
             }
         },
 
-        configResolved(config) {
+        async configResolved(config) {
             resolvedConfig = config;
             tryGenerateWorkerFile();
             if (options?.autoRegisterWorker && !getAbsWorkerFilePath()) {
@@ -1026,18 +1045,14 @@ export function vitePluginPixivn(options?: VitePluginPixivnOptions): Plugin {
             if (allPatterns.length === 0 && !assetsManifestIsFunction) {
                 tryGenerateKeysFile();
                 contentLoadedResolve();
-            }
-        },
-
-        async buildStart() {
-            // Dev mode uses configureServer + the existing dev server's ssrLoadModule.
-            // Only create a temporary server during an actual build.
-            if (
-                resolvedConfig?.command !== "build" ||
-                (allPatterns.length === 0 && !assetsManifestIsFunction)
-            )
                 return;
-
+            }
+            // Dev mode uses configureServer + the existing dev server's ssrLoadModule.
+            // During an actual build, load content here rather than in `buildStart`: Vite awaits
+            // every `configResolved` before running the `buildStart` hooks, which run in
+            // parallel. A type checker started there (e.g. `vite-plugin-checker`) would otherwise
+            // read the keys file while it is still being regenerated.
+            if (config.command !== "build") return;
             const { createServer } = await import("vite");
             const tempServer = await createServer({
                 root: resolvedConfig.root,
