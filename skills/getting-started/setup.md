@@ -353,6 +353,21 @@ Whatever is added here becomes available on the `props` argument of every narrat
 
 ## Optional external plugins
 
+For an existing React template, run `npm create pixi-vn@latest add <plugin>... [--dir <project>]`.
+You can combine plugin IDs. Run your package manager's install command afterwards.
+
+| Plugin ID | Template setup |
+| --- | --- |
+| `quest-system` | NQTR quest journal, translations and quest setup in Visual Novel or Interactive Fiction. |
+| `time-system` | NQTR clock, calendar and `src/content/time-data.ts` in Visual Novel or Interactive Fiction, plus time commands when Ink is present. Point & Click already includes these features. |
+| `rigby2d` | Rigby2D registration and Ink integration when the project uses Ink. |
+| `spine2d` | Spine registration and Ink integration when the project uses Ink. |
+| `live2d` | Live2D registration and Ink integration when the project uses Ink. |
+| `aseprite` | AssetPack conversion of `.aseprite`, `.ase` and `.pxo` files. Requires AssetPack. |
+| `ink` | Adds Ink alongside TypeScript narration, including Vite setup and an example knot at `ink/ink-example.ink`. |
+
+Rigby2D and Spine also configure `skeleton-converter` in projects that use AssetPack.
+
 Install only the integrations the game uses; these are separate npm packages, not exports
 of `@drincs/pixi-vn`:
 

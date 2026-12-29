@@ -187,7 +187,7 @@ textures can't be saved. Available since `@drincs/pixi-vn` 1.9.9.
 
 `.aseprite`/`.ase` files (Aseprite, LibreSprite) and `.pxo` files (Pixelorama) can be converted at build
 time into spritesheets that `AnimatedSprite` uses directly, using the AssetPack plugin
-[`@drincs/assetpack-plugin-aseprite`](https://www.npmjs.com/package/@drincs/assetpack-plugin-aseprite).
+[`aseprite-converter`](https://www.npmjs.com/package/aseprite-converter).
 Tags become named `animation`s, and `useFrameDurations: true` applies the exported frame timing. The
 quickest setup is `npm create pixi-vn@latest add aseprite`.
 

@@ -15,7 +15,7 @@ Almost every Pixi'VN project starts from the official generator:
 
 ```bash
 npm create pixi-vn@latest                 # new project
-npm create pixi-vn@latest add <feature>   # add an integration to it (e.g. live2d, spine2d, aseprite, quest-system)
+npm create pixi-vn@latest add <plugin>... [--dir <project>]
 ```
 
 Such a project is already wired up (`Game.init`, Vite plugin, routing, UI, save slots) and usually
@@ -170,6 +170,6 @@ addition to the matching skill from the map.
 | Package | Use it for | Skills / docs |
 | --- | --- | --- |
 | `@drincs/pixi-vn-ink` | Writing the story in [ink](https://github.com/inkle/ink) (`.ink` files, hashtag commands) instead of TypeScript labels | Own skill set: `npx skills@latest add DRincs-Productions/pixi-vn-ink@latest --skill '*' -g -y`. Entry point: `pixi-vn-ink`. Docs: [pixi-vn.com/ink](https://pixi-vn.com/ink) |
-| `@drincs/nqtr` | Navigation, quests, time and routines for point-and-click adventures (`npm create pixi-vn@latest add quest-system`) | Own skill set: `npx skills@latest add DRincs-Productions/nqtr@latest --skill '*' -g -y`. Entry point: `nqtr`. Docs: [pixi-vn.com/nqtr](https://pixi-vn.com/nqtr) |
+| `@drincs/nqtr` | Navigation, quests, time and routines. Use `add quest-system` for the quest journal and `add time-system` for the clock and calendar in supported React templates. | Own skill set: `npx skills@latest add DRincs-Productions/nqtr@latest --skill '*' -g -y`. Entry point: `nqtr`. Docs: [pixi-vn.com/nqtr](https://pixi-vn.com/nqtr) |
 | `@drincs/pixi-vn-live2d`, `@drincs/pixi-vn-spine` | Live2D models and Spine skeletal animation on the canvas | `pixi-vn-canvas` ("External rendering plugins"); installation in `setup.md` |
 | `@drincs/pixi-vn-ai` | Runtime dialogue/image generation | `pixi-vn-narration` ("Optional runtime AI") |
