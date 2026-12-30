@@ -22,6 +22,18 @@ This skill does not cover _how_ an image/sound is displayed/played once loaded â
 to a specific file location/host, so moving a file or switching hosting providers silently breaks
 every reference. `Assets.load("bg01-hallway")`, not `Assets.load("https://.../bg01-hallway.webp")`.
 
+## Plan asset loading around a screen
+
+When building a screen, load the assets needed for its visible UI first. Start independent
+requests for the visible background, icons or other required UI assets together. Once the
+screen's required assets are ready, preload the assets most likely to be used by the actions
+available on that screen. Treat less likely destinations as lower priority and keep speculative
+work out of the screen's rendering path.
+
+On a screen change, discard speculative work that has not started. If the player opens a
+destination immediately, load its required assets in the foreground and reuse assets already
+cached. A failed preload should leave the visible screen usable.
+
 ## Local vs. online assets
 
 Assets can be stored **locally** in the project or hosted **online** (a CDN, GitHub raw, cloud
