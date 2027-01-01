@@ -803,6 +803,24 @@ describe("vitePluginPixivn – dev-server state sync (regression)", () => {
         expect(JSON.parse(res.body)).toEqual(["start", "second_part"]);
     });
 
+    test("api.labels gives the SSR-registered labels, without the external ones", async () => {
+        // Regression test: `vitePluginInk` reads `api.labels` to check its diverts. It was missing,
+        // so every jump from ink to a TypeScript label was reported as unknown.
+        const plugin: any = configure(vitePluginPixivn({ labels: "./labels.ts" }));
+        expect(plugin.api.labels).toEqual([]);
+        plugin.configureServer(
+            createFullServer(async (id: string) =>
+                id === "@drincs/pixi-vn/narration"
+                    ? { RegisteredLabels: { keys: () => ["animation_01"] } }
+                    : {},
+            ),
+        );
+        await plugin.api.contentLoaded;
+        plugin.api.setExternalLabels("ink", ["inkLabel"]);
+
+        expect(plugin.api.labels).toEqual(["animation_01"]);
+    });
+
     test("api.setExternalLabels also updates GET /__pixi-vn/labels immediately", () => {
         const plugin: any = vitePluginPixivn();
         const server = createFullServer(async () => ({}));
