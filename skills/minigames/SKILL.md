@@ -149,7 +149,7 @@ Usage inside the minigame's own route file:
 import { Layer } from "@drincs/pixi-vn";
 import { Graphics, Ticker } from "@drincs/pixi-vn/pixi.js";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import useMinigame from "@/lib/hooks/minigame-hooks";
 
@@ -160,14 +160,7 @@ export const Route = createFileRoute("/minigame/example")({
 function MiniGame() {
   const [score, setScore] = useState(0);
   const [gameOver, setGameOver] = useState(false);
-
-  const ticker = useMemo(() => {
-    const ticker = new Ticker();
-    ticker.add(({ deltaMS }) => {
-      // update game logic; call setGameOver(true) + ticker.stop() to end
-    });
-    return ticker;
-  }, []);
+  const tickerRef = useRef<Ticker | null>(null);
 
   useHotkey(
     "ArrowUp",
@@ -177,21 +170,34 @@ function MiniGame() {
     { enabled: !gameOver },
   );
 
-  const game = useCallback(
-    (layer: Layer) => {
-      ticker.start();
-    },
-    [ticker], // must NOT change during the game or it restarts
-  );
+  const game = useCallback((layer: Layer) => {
+    const ticker = new Ticker();
+    tickerRef.current = ticker;
+
+    const endGame = () => {
+      ticker.stop();
+      setGameOver(true);
+    };
+
+    ticker.add(({ deltaMS }) => {
+      // update game logic; call endGame() to end
+    });
+
+    ticker.start();
+  }, []); // must NOT change during the game or it restarts
 
   const options = useMemo(
     () => ({
       onExit() {
-        ticker.stop();
-        ticker.destroy();
+        const ticker = tickerRef.current;
+        tickerRef.current = null;
+        if (ticker) {
+          ticker.stop();
+          ticker.destroy();
+        }
       },
     }),
-    [ticker], // must NOT change during the game or it restarts
+    [], // must NOT change during the game or it restarts
   );
 
   useMinigame(game, options);
@@ -203,9 +209,12 @@ function MiniGame() {
 ```
 
 - **`game(layer)`** is where you build the actual PixiJS content (`Graphics`, `Sprite`, `Text`, a
-  `Ticker`) and add it to the given `layer`. It runs once, after `onStart` resolves.
-- **`onExit(layer)`** is where you tear down anything `game` started — stop and `destroy()` any
-  `Ticker`, remove event listeners. `useMinigame` already removes the layer itself.
+  `Ticker`) and add it to the given `layer`. It runs once, after `onStart` resolves. Create a fresh
+  `Ticker` inside `game(layer)` and store it in a ref rather than in `useMemo`, so React
+  `<StrictMode>` effect replays (setup → cleanup → setup) never try to restart a destroyed ticker.
+- **`onExit(layer)`** is where you tear down anything `game` started — guard against the case where
+  cleanup runs before async `onStart` finishes, clear the ref, and stop and `destroy()` the ticker
+  created for that run. `useMinigame` already removes the layer itself.
 - **`game` and the `options` object (specifically its `onExit`) must keep a stable identity** across
   re-renders (`useCallback`/`useMemo` with the right deps) — since they're the effect's dependency,
   changing identity mid-game tears down and restarts the whole minigame.
@@ -235,6 +244,11 @@ function MiniGame() {
   (`pixi-vn-storage`/`pixi-vn-saves`).
 - **Forgetting to stop/destroy the `Ticker` in `onExit`** leaves the game loop running (and
   potentially erroring against removed objects) after the player navigates away.
+- **Creating a `Ticker` in `useMemo` and destroying it in `onExit`** breaks under React
+  `<StrictMode>`, which replays setup → cleanup → setup in development: cleanup destroys the
+  shared ticker before the surviving setup calls `ticker.start()`, throwing
+  `Cannot read properties of null (reading 'next')`. Allocate the ticker inside `game(layer)` and
+  track it via a `useRef` instead.
 
 ## Related skills
 
