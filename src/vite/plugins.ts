@@ -388,6 +388,8 @@ export interface VitePluginPixivnOptions {
  * - `api.contentLoaded` — `Promise<void>` that resolves once all content modules have finished
  *   loading. Await this before generating JSON files.
  * - `api.characters` — the list of registered characters (populated after `contentLoaded`).
+ * - `api.labels` — the ids of the labels registered by the content modules, without those of the
+ *   external providers (populated after `contentLoaded`).
  * - `api.onReload(cb)` — register a callback that fires after every hot-content-reload.
  * - `api.setExternalLabels(providerId, labels)` — add/replace labels from an external provider.
  * - `api.clearExternalLabels(providerId)` — remove labels previously set for a provider.
@@ -906,6 +908,14 @@ export function vitePluginPixivn(options?: VitePluginPixivnOptions): Plugin {
             contentLoaded,
             get characters(): CharacterInterface[] {
                 return ssrCharacters;
+            },
+            /**
+             * The ids of the labels registered by the content modules (e.g. with `newLabel`).
+             * Those of the external providers are left out: a provider that checks its own
+             * references must not find ids it has since removed.
+             */
+            get labels(): string[] {
+                return ssrLabels;
             },
             onReload(cb: () => void): void {
                 reloadCallbacks.push(cb);
