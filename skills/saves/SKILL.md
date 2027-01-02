@@ -272,9 +272,14 @@ through several concrete mechanisms — illustrative, not exhaustive:
   range below the numbered saves (e.g. ids `-2..-7` for 6 slots) so they never collide with manual
   saves. Each quick-save fills the first empty slot, then cycles by overwriting the
   least-recently-used slot once all slots are full.
-- **An "auto exit save"** (`addAutoExitSave`, paired with a `useAutoSaveOnPageClose` hook bound to
+- **An "auto exit save"** (`autoExit.add`, paired with a `useAutoSaveOnPageClose` hook bound to
   the `beforeunload` and `visibilitychange` events) stringified straight into `localStorage` under
   its own key — not through IndexedDB — so an accidental tab close or reload doesn't lose progress.
+  In a game packaged with Roves it is **also** written to `@drincs/roves-api/saves` (key
+  `autoexit`), where a damaged file is recovered from a copy; `autoExit.peek` returns the newer of
+  the two and `autoExit.load` restores it and clears both. Keep the `localStorage` write, and keep
+  it first: it is synchronous, while an asynchronous write (IndexedDB, `fetch`, `saves`) started
+  while the page closes can be lost.
 - **A "Continue" button**: `getLastSaveFromIndexDB` powers a main-menu "Continue" action by comparing
   the latest numbered IndexedDB save against the auto exit save and returning whichever is newer
   (synthesizing id `-1` for the auto exit save for that comparison) — `null` if neither exists, to
